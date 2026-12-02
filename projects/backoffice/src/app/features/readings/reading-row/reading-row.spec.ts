@@ -143,6 +143,23 @@ describe('ReadingRow', () => {
     request.flush(reading({ currentReading: 300, consumption: 180, unusual: true }));
   });
 
+  it('en un predio sin historial pregunta si el consumo pasa del tope', async () => {
+    // Sin promedio: solo el tope de 50 m³. 120 → 1620 serían 1500 m³ (escribió un dígito de más)
+    await render(routeEntry({ averageConsumption: null, unusualAbove: 50, unusualBelow: null }));
+    const dialog = TestBed.inject(MatDialog);
+    const open = vi
+      .spyOn(dialog, 'open')
+      .mockImplementation(() => ({ afterClosed: () => of(false) }) as never);
+
+    await enter(CURRENT, '1620');
+    button('Guardar').click();
+    const data = open.mock.calls[0][1]?.data as ConfirmDialogData;
+    expect(data.message).toContain('1500 m³');
+    expect(data.message).toContain('sin historial');
+    expect(data.message).not.toContain('promedio');
+    context.http.expectNone(RECORD_URL);
+  });
+
   it('no pregunta por un consumo normal', async () => {
     await render(routeEntry({ averageConsumption: 20, unusualAbove: 40, unusualBelow: null }));
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');

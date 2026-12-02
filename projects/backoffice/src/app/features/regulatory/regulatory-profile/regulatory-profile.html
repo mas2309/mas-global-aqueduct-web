@@ -140,6 +140,17 @@
             <mat-checkbox formControlName="reviewRequired">
               No facturar hasta revisar la desviación (si no, solo se marca)
             </mat-checkbox>
+            <mat-form-field appearance="outline">
+              <mat-label>Tope sin historial (m³ al mes)</mat-label>
+              <input matInput type="number" min="0" formControlName="firstReadingCeiling" />
+              <mat-hint>
+                En un predio sin promedio, se pregunta antes de guardar un consumo mayor. Vacío: no
+                se pregunta
+              </mat-hint>
+              @if (form.controls.rules.controls.deviation.controls.firstReadingCeiling.invalid) {
+                <mat-error>Debe ser mayor que cero</mat-error>
+              }
+            </mat-form-field>
           </div>
 
           <h3>Subsidios</h3>

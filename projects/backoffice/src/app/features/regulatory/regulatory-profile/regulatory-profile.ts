@@ -157,6 +157,7 @@ export class RegulatoryProfilePage {
         percentBelow: [65, [Validators.required, Validators.min(0.01), Validators.max(1000)]],
         historyMonths: [6, [Validators.required, Validators.min(1), Validators.max(24)]],
         reviewRequired: [false],
+        firstReadingCeiling: this.fb.control<number | null>(50, [Validators.min(0.001)]),
       }),
       minDeliveryDaysBeforeDue: this.fb.control<number | null>(null, [
         Validators.min(1),
@@ -259,7 +260,10 @@ export class RegulatoryProfilePage {
         s5: rules.subsidyCaps['5'] ?? null,
         s6: rules.subsidyCaps['6'] ?? null,
       },
-      deviation: rules.deviation,
+      deviation: {
+        ...rules.deviation,
+        firstReadingCeiling: rules.deviation.firstReadingCeiling ?? null,
+      },
       minDeliveryDaysBeforeDue: rules.minDeliveryDaysBeforeDue,
       legalInvoiceContent: rules.legalInvoiceContent,
       reportsToSui: rules.reportsToSui,

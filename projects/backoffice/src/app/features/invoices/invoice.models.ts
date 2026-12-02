@@ -63,6 +63,8 @@ export interface Invoice {
   subscriberCode: number;
   subscriberName: string;
   address: string;
+  /** Medidor al facturar: distingue las facturas de un suscriptor con varios predios; null sin medidor. */
+  meterSerial?: string | null;
   serviceType: ServiceType;
   previousReading: number;
   currentReading: number;

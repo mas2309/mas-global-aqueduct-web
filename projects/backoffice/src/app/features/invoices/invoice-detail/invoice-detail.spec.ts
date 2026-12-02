@@ -83,9 +83,12 @@ describe('InvoiceDetail', () => {
         invoiceDiscount: -8250,
         total: 94250,
         state: 'OVERDUE',
+        meterSerial: 'MED-001',
       }),
     );
     const text = textOf(element);
+
+    expect(text).toContain('MedidorMED-001');
 
     expect(text).toContain('Factura n.º 12');
     expect(text).toContain('Acueducto · Octubre 2026');

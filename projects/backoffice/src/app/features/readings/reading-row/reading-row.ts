@@ -121,12 +121,15 @@ export class ReadingRow {
     const consumption = current - this.previous();
     if (!this.meterReplaced() && this.isUnusual(consumption)) {
       const average = this.entry().averageConsumption;
+      const unit = this.unit();
+      // Sin promedio (predio sin historia) solo hay un tope: no se dice «distinto a lo normal»
+      const reason =
+        typeof average === 'number'
+          ? `muy distinto a lo normal en este predio (su promedio es de ${average} ${unit})`
+          : `más de ${this.entry().unusualAbove} ${unit}, mucho para un predio sin historial`;
       const data: ConfirmDialogData = {
         title: '¿La lectura es correcta?',
-        message:
-          `El consumo sería de ${consumption} ${this.unit()}, muy distinto a lo normal en este predio` +
-          (typeof average === 'number' ? ` (su promedio es de ${average} ${this.unit()})` : '') +
-          '. Revisa la lectura antes de guardarla.',
+        message: `El consumo sería de ${consumption} ${unit}, ${reason}. Revisa la lectura antes de guardarla.`,
         confirmLabel: 'Sí, guardar',
       };
       this.dialog

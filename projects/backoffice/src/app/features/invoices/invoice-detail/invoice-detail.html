@@ -42,6 +42,10 @@
           </dd>
           <dt>Predio</dt>
           <dd>{{ bill.address }}</dd>
+          @if (bill.meterSerial) {
+            <dt>Medidor</dt>
+            <dd>{{ bill.meterSerial }}</dd>
+          }
           @if (metered) {
             <dt>Lectura</dt>
             <dd>
