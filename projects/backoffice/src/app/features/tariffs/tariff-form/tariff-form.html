@@ -1,217 +1,134 @@
 <section class="page narrow">
   <header class="page-header">
-    <h1>Nueva tarifa de {{ serviceLabel() }}</h1>
+    <h1>
+      {{ editing() ? 'Editar tarifa programada de ' : 'Nueva tarifa de ' }}{{ serviceLabel() }}
+    </h1>
   </header>
 
-  <p class="muted intro">
-    La tarifa anterior no se modifica: esta empieza a aplicar desde la fecha de vigencia y lo ya
-    facturado conserva sus valores.
-  </p>
+  @if (editing()) {
+    <p class="muted intro">
+      Esta tarifa aún no ha entrado en vigencia: puedes corregir su fecha y sus valores. Una vez
+      vigente ya no se edita; para cambiarla se crea una tarifa nueva.
+    </p>
+  } @else {
+    <p class="muted intro">
+      La tarifa anterior no se modifica: esta empieza a aplicar desde la fecha de vigencia y lo ya
+      facturado conserva sus valores.
+    </p>
+  }
 
-  @if (area()) {
+  @if (editing() ? revised()?.serviceAreaId : area()) {
     <p class="muted">Esta tarifa aplica solo a los predios del área de prestación elegida.</p>
   }
 
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <mat-card appearance="outlined">
-      <mat-card-content class="form-grid">
-        <mat-form-field appearance="outline">
-          <mat-label>Vigente desde</mat-label>
-          <input matInput type="date" formControlName="validFrom" />
-          @if (form.controls.validFrom.invalid) {
-            <mat-error>Indica la fecha de vigencia</mat-error>
-          }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Cargo fijo mensual</mat-label>
-          <span matTextPrefix>$&nbsp;</span>
-          <input matInput aqMoney min="0" formControlName="fixedCharge" />
-          @if (form.controls.fixedCharge.invalid) {
-            <mat-error>Debe ser cero o más</mat-error>
-          }
-        </mat-form-field>
-      </mat-card-content>
-    </mat-card>
-
-    @if (metered()) {
+  @if (notEditable()) {
+    <div class="state" role="alert">
+      <p>Esta tarifa ya no se puede editar: entró en vigencia o fue eliminada.</p>
+      <a mat-stroked-button routerLink="/tarifas" [queryParams]="{ servicio: servicio() }"
+        >Volver a tarifas</a
+      >
+    </div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <mat-card appearance="outlined">
-        <mat-card-header>
-          <mat-card-title>Rangos de consumo</mat-card-title>
-          <mat-card-subtitle>
-            Cada rango cobra su precio solo a los {{ unit() }} que caen dentro de él.
-          </mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content formArrayName="blocks">
-          @for (block of blocks.controls; track block; let index = $index) {
-            <div class="row" [formGroupName]="index">
-              <span class="from">Más de {{ lowerLimit(index) }} hasta</span>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="limit">
-                <mat-label>{{ unit() }}</mat-label>
-                <input
-                  matInput
-                  type="number"
-                  min="0"
-                  formControlName="upTo"
-                  [attr.aria-label]="'Límite del rango ' + (index + 1)"
-                />
-              </mat-form-field>
+        <mat-card-content class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Vigente desde</mat-label>
+            <input matInput type="date" formControlName="validFrom" />
+            @if (form.controls.validFrom.invalid) {
+              <mat-error>Indica la fecha de vigencia</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Cargo fijo mensual</mat-label>
+            <span matTextPrefix>$&nbsp;</span>
+            <input matInput aqMoney min="0" formControlName="fixedCharge" />
+            @if (form.controls.fixedCharge.invalid) {
+              <mat-error>Debe ser cero o más</mat-error>
+            }
+          </mat-form-field>
+        </mat-card-content>
+      </mat-card>
+
+      @if (metered()) {
+        <mat-card appearance="outlined">
+          <mat-card-header>
+            <mat-card-title>Rangos de consumo</mat-card-title>
+            <mat-card-subtitle>
+              Cada rango cobra su precio solo a los {{ unit() }} que caen dentro de él.
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content formArrayName="blocks">
+            @for (block of blocks.controls; track block; let index = $index) {
+              <div class="row" [formGroupName]="index">
+                <span class="from">Más de {{ lowerLimit(index) }} hasta</span>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="limit">
+                  <mat-label>{{ unit() }}</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    min="0"
+                    formControlName="upTo"
+                    [attr.aria-label]="'Límite del rango ' + (index + 1)"
+                  />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="price">
+                  <mat-label>Precio por {{ unit() }}</mat-label>
+                  <span matTextPrefix>$&nbsp;</span>
+                  <input matInput aqMoney min="0" formControlName="pricePerUnit" />
+                </mat-form-field>
+                <button
+                  mat-icon-button
+                  type="button"
+                  (click)="removeBlock(index)"
+                  [attr.aria-label]="'Quitar rango ' + (index + 1)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            }
+          </mat-card-content>
+          <mat-card-content>
+            <div class="row">
+              <span class="from">
+                {{
+                  blocks.length === 0 ? 'Todo el consumo' : 'Más de ' + lowerLimit(blocks.length)
+                }}
+              </span>
               <mat-form-field appearance="outline" subscriptSizing="dynamic" class="price">
                 <mat-label>Precio por {{ unit() }}</mat-label>
                 <span matTextPrefix>$&nbsp;</span>
-                <input matInput aqMoney min="0" formControlName="pricePerUnit" />
+                <input matInput aqMoney min="0" formControlName="lastPrice" />
               </mat-form-field>
-              <button
-                mat-icon-button
-                type="button"
-                (click)="removeBlock(index)"
-                [attr.aria-label]="'Quitar rango ' + (index + 1)"
-              >
-                <mat-icon>delete</mat-icon>
-              </button>
             </div>
-          }
-        </mat-card-content>
-        <mat-card-content>
-          <div class="row">
-            <span class="from">
-              {{ blocks.length === 0 ? 'Todo el consumo' : 'Más de ' + lowerLimit(blocks.length) }}
-            </span>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="price">
-              <mat-label>Precio por {{ unit() }}</mat-label>
-              <span matTextPrefix>$&nbsp;</span>
-              <input matInput aqMoney min="0" formControlName="lastPrice" />
-            </mat-form-field>
-          </div>
-          <button mat-button type="button" (click)="addBlock()">
-            <mat-icon>add</mat-icon>
-            Agregar rango
-          </button>
-        </mat-card-content>
-      </mat-card>
-    }
-
-    <mat-card appearance="outlined">
-      <mat-card-header>
-        <mat-card-title>Subsidios y contribuciones (opcional)</mat-card-title>
-        <mat-card-subtitle>
-          Lo que se descuenta o se suma según el uso y el estrato del predio. Un subsidio puede ser
-          un porcentaje o un valor fijo en pesos al mes, y cada uno dice qué cubre.
-        </mat-card-subtitle>
-      </mat-card-header>
-      @if (metered()) {
-        <mat-card-content>
-          <p class="muted hint">
-            «Solo el cargo fijo»: el consumo se cobra completo y un subsidio en pesos no puede pasar
-            del cargo fijo. «Cargo fijo y consumo básico»: si el prestador no tiene consumo básico,
-            cubre todo el consumo.
-          </p>
-        </mat-card-content>
-      }
-      <mat-card-content formArrayName="adjustments">
-        @for (adjustment of adjustments.controls; track adjustment; let index = $index) {
-          <div class="row" [formGroupName]="index">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="usage">
-              <mat-label>Uso</mat-label>
-              <mat-select formControlName="usage">
-                @for (usage of usages; track usage) {
-                  <mat-option [value]="usage">{{ usageLabels[usage] }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-            @if (adjustment.controls.usage.value === 'RESIDENTIAL') {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="stratum">
-                <mat-label>Estrato</mat-label>
-                <mat-select formControlName="stratum">
-                  @for (stratum of strata; track stratum) {
-                    <mat-option [value]="stratum">{{ stratum }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            }
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="kind">
-              <mat-label>Tipo</mat-label>
-              <mat-select formControlName="kind">
-                <mat-option value="SUBSIDY">Subsidio (%)</mat-option>
-                <mat-option value="SUBSIDY_AMOUNT">Subsidio ($ al mes)</mat-option>
-                <mat-option value="CONTRIBUTION">Contribución (%)</mat-option>
-              </mat-select>
-            </mat-form-field>
-            @if (adjustment.controls.kind.value === 'SUBSIDY_AMOUNT') {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="price">
-                <mat-label>Valor</mat-label>
-                <span matTextPrefix>$&nbsp;</span>
-                <input
-                  matInput
-                  aqMoney
-                  min="0"
-                  formControlName="value"
-                  [attr.aria-label]="'Valor del subsidio ' + (index + 1)"
-                />
-              </mat-form-field>
-            } @else {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="percent">
-                <mat-label>%</mat-label>
-                <input
-                  matInput
-                  type="number"
-                  min="0"
-                  formControlName="value"
-                  [attr.aria-label]="'Porcentaje del ajuste ' + (index + 1)"
-                />
-              </mat-form-field>
-            }
-            @if (choosesBase(adjustment)) {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="base">
-                <mat-label>Cubre</mat-label>
-                <mat-select
-                  formControlName="base"
-                  [attr.aria-label]="'Qué cubre el subsidio ' + (index + 1)"
-                >
-                  @for (base of subsidyBases; track base) {
-                    <mat-option [value]="base">{{ subsidyBaseLabels[base] }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            }
-            <button
-              mat-icon-button
-              type="button"
-              (click)="removeAdjustment(index)"
-              [attr.aria-label]="'Quitar ajuste ' + (index + 1)"
-            >
-              <mat-icon>delete</mat-icon>
+            <button mat-button type="button" (click)="addBlock()">
+              <mat-icon>add</mat-icon>
+              Agregar rango
             </button>
-            @if (adjustment.hasError('percentAboveHundred')) {
-              <p class="error row-error">El porcentaje no puede pasar de 100.</p>
-            }
-          </div>
-        }
-        <button mat-button type="button" (click)="addAdjustment()">
-          <mat-icon>add</mat-icon>
-          Agregar subsidio o contribución
-        </button>
-      </mat-card-content>
-    </mat-card>
+          </mat-card-content>
+        </mat-card>
+      }
 
-    @if (!allowsInvoiceDiscounts() && invoiceDiscounts.length > 0) {
-      <p class="muted" role="note">
-        La tarifa anterior tenía subsidio sobre el total de la factura, pero el perfil regulatorio
-        ya no lo permite: esta versión no lo lleva.
-      </p>
-    }
-
-    @if (allowsInvoiceDiscounts()) {
       <mat-card appearance="outlined">
         <mat-card-header>
-          <mat-card-title>Subsidio sobre el total de la factura (opcional)</mat-card-title>
+          <mat-card-title>Subsidios y contribuciones (opcional)</mat-card-title>
           <mat-card-subtitle>
-            Un segundo porcentaje que se descuenta de todo lo que trae la factura: el valor del
-            periodo ya subsidiado, la deuda anterior, el recargo, las cuotas y los otros cobros.
+            Lo que se descuenta o se suma según el uso y el estrato del predio. Un subsidio puede
+            ser un porcentaje o un valor fijo en pesos al mes, y cada uno dice qué cubre.
           </mat-card-subtitle>
         </mat-card-header>
-        <mat-card-content formArrayName="invoiceDiscounts">
-          @for (discount of invoiceDiscounts.controls; track discount; let index = $index) {
+        @if (metered()) {
+          <mat-card-content>
+            <p class="muted hint">
+              «Solo el cargo fijo»: el consumo se cobra completo y un subsidio en pesos no puede
+              pasar del cargo fijo. «Cargo fijo y consumo básico»: si el prestador no tiene consumo
+              básico, cubre todo el consumo.
+            </p>
+          </mat-card-content>
+        }
+        <mat-card-content formArrayName="adjustments">
+          @for (adjustment of adjustments.controls; track adjustment; let index = $index) {
             <div class="row" [formGroupName]="index">
               <mat-form-field appearance="outline" subscriptSizing="dynamic" class="usage">
                 <mat-label>Uso</mat-label>
@@ -221,7 +138,7 @@
                   }
                 </mat-select>
               </mat-form-field>
-              @if (discount.controls.usage.value === 'RESIDENTIAL') {
+              @if (adjustment.controls.usage.value === 'RESIDENTIAL') {
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="stratum">
                   <mat-label>Estrato</mat-label>
                   <mat-select formControlName="stratum">
@@ -231,50 +148,155 @@
                   </mat-select>
                 </mat-form-field>
               }
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="percent">
-                <mat-label>%</mat-label>
-                <input
-                  matInput
-                  type="number"
-                  min="0"
-                  max="100"
-                  formControlName="percent"
-                  [attr.aria-label]="'Porcentaje sobre el total ' + (index + 1)"
-                />
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="kind">
+                <mat-label>Tipo</mat-label>
+                <mat-select formControlName="kind">
+                  <mat-option value="SUBSIDY">Subsidio (%)</mat-option>
+                  <mat-option value="SUBSIDY_AMOUNT">Subsidio ($ al mes)</mat-option>
+                  <mat-option value="CONTRIBUTION">Contribución (%)</mat-option>
+                </mat-select>
               </mat-form-field>
+              @if (adjustment.controls.kind.value === 'SUBSIDY_AMOUNT') {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="price">
+                  <mat-label>Valor</mat-label>
+                  <span matTextPrefix>$&nbsp;</span>
+                  <input
+                    matInput
+                    aqMoney
+                    min="0"
+                    formControlName="value"
+                    [attr.aria-label]="'Valor del subsidio ' + (index + 1)"
+                  />
+                </mat-form-field>
+              } @else {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="percent">
+                  <mat-label>%</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    min="0"
+                    formControlName="value"
+                    [attr.aria-label]="'Porcentaje del ajuste ' + (index + 1)"
+                  />
+                </mat-form-field>
+              }
+              @if (choosesBase(adjustment)) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="base">
+                  <mat-label>Cubre</mat-label>
+                  <mat-select
+                    formControlName="base"
+                    [attr.aria-label]="'Qué cubre el subsidio ' + (index + 1)"
+                  >
+                    @for (base of subsidyBases; track base) {
+                      <mat-option [value]="base">{{ subsidyBaseLabels[base] }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              }
               <button
                 mat-icon-button
                 type="button"
-                (click)="removeInvoiceDiscount(index)"
-                [attr.aria-label]="'Quitar subsidio sobre el total ' + (index + 1)"
+                (click)="removeAdjustment(index)"
+                [attr.aria-label]="'Quitar ajuste ' + (index + 1)"
               >
                 <mat-icon>delete</mat-icon>
               </button>
+              @if (adjustment.hasError('percentAboveHundred')) {
+                <p class="error row-error">El porcentaje no puede pasar de 100.</p>
+              }
             </div>
           }
-          @if (invoiceDiscounts.length > 0) {
-            <p class="muted warning">
-              Como también descuenta la deuda anterior, quien no paga recibe el descuento otra vez
-              en la factura siguiente. Un recargo por no pago lo compensa.
-            </p>
-          }
-          <button mat-button type="button" (click)="addInvoiceDiscount()">
+          <button mat-button type="button" (click)="addAdjustment()">
             <mat-icon>add</mat-icon>
-            Agregar subsidio sobre el total
+            Agregar subsidio o contribución
           </button>
         </mat-card-content>
       </mat-card>
-    }
 
-    <div aria-live="assertive">
-      @if (error(); as message) {
-        <p class="error">{{ message }}</p>
+      @if (!allowsInvoiceDiscounts() && invoiceDiscounts.length > 0) {
+        <p class="muted" role="note">
+          La tarifa anterior tenía subsidio sobre el total de la factura, pero el perfil regulatorio
+          ya no lo permite: esta versión no lo lleva.
+        </p>
       }
-    </div>
 
-    <div class="actions">
-      <a mat-button routerLink="/tarifas" [queryParams]="{ servicio: servicio() }">Cancelar</a>
-      <button mat-flat-button type="submit" [disabled]="saving()">Guardar tarifa</button>
-    </div>
-  </form>
+      @if (allowsInvoiceDiscounts()) {
+        <mat-card appearance="outlined">
+          <mat-card-header>
+            <mat-card-title>Subsidio sobre el total de la factura (opcional)</mat-card-title>
+            <mat-card-subtitle>
+              Un segundo porcentaje que se descuenta de todo lo que trae la factura: el valor del
+              periodo ya subsidiado, la deuda anterior, el recargo, las cuotas y los otros cobros.
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content formArrayName="invoiceDiscounts">
+            @for (discount of invoiceDiscounts.controls; track discount; let index = $index) {
+              <div class="row" [formGroupName]="index">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="usage">
+                  <mat-label>Uso</mat-label>
+                  <mat-select formControlName="usage">
+                    @for (usage of usages; track usage) {
+                      <mat-option [value]="usage">{{ usageLabels[usage] }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                @if (discount.controls.usage.value === 'RESIDENTIAL') {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="stratum">
+                    <mat-label>Estrato</mat-label>
+                    <mat-select formControlName="stratum">
+                      @for (stratum of strata; track stratum) {
+                        <mat-option [value]="stratum">{{ stratum }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                }
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="percent">
+                  <mat-label>%</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    min="0"
+                    max="100"
+                    formControlName="percent"
+                    [attr.aria-label]="'Porcentaje sobre el total ' + (index + 1)"
+                  />
+                </mat-form-field>
+                <button
+                  mat-icon-button
+                  type="button"
+                  (click)="removeInvoiceDiscount(index)"
+                  [attr.aria-label]="'Quitar subsidio sobre el total ' + (index + 1)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            }
+            @if (invoiceDiscounts.length > 0) {
+              <p class="muted warning">
+                Como también descuenta la deuda anterior, quien no paga recibe el descuento otra vez
+                en la factura siguiente. Un recargo por no pago lo compensa.
+              </p>
+            }
+            <button mat-button type="button" (click)="addInvoiceDiscount()">
+              <mat-icon>add</mat-icon>
+              Agregar subsidio sobre el total
+            </button>
+          </mat-card-content>
+        </mat-card>
+      }
+
+      <div aria-live="assertive">
+        @if (error(); as message) {
+          <p class="error">{{ message }}</p>
+        }
+      </div>
+
+      <div class="actions">
+        <a mat-button routerLink="/tarifas" [queryParams]="{ servicio: servicio() }">Cancelar</a>
+        <button mat-flat-button type="submit" [disabled]="saving() || (editing() && !revised())">
+          {{ editing() ? 'Guardar cambios' : 'Guardar tarifa' }}
+        </button>
+      </div>
+    </form>
+  }
 </section>

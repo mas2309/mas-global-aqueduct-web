@@ -29,17 +29,24 @@ describe('TariffForm', () => {
 
   afterEach(() => context.http.verify());
 
-  /** @param invoiceDiscountsAllowed lo que dice el perfil regulatorio del prestador */
+  /**
+   * @param invoiceDiscountsAllowed lo que dice el perfil regulatorio del prestador
+   * @param id                      tarifa programada a editar; sin él se crea una nueva
+   */
   async function open(
     existing: Tariff[],
     servicio: ServiceType = 'WATER',
     invoiceDiscountsAllowed = true,
+    id?: string,
   ): Promise<void> {
     context = setUpPage({
       session: authResponse({ organization: access({ role: 'ORG_ADMIN' }) }),
     });
     fixture = TestBed.createComponent(TariffForm);
     fixture.componentRef.setInput('servicio', servicio);
+    if (id) {
+      fixture.componentRef.setInput('id', id);
+    }
     element = fixture.nativeElement;
     actions = fixture.componentInstance as unknown as Actions;
     await settle();
@@ -293,5 +300,52 @@ describe('TariffForm', () => {
       'Ya existe una tarifa de este servicio con esa fecha de vigencia',
     );
     expect(context.router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('corrige una tarifa programada: su fecha y sus valores, en la misma área', async () => {
+    const area = 'a0000000-0000-0000-0000-000000000001';
+    const scheduled = tariff({
+      id: 'scheduled',
+      validFrom: '2099-02-01',
+      inEffect: false,
+      fixedCharge: 9000,
+      serviceAreaId: area,
+      adjustments: [],
+    });
+    await open([scheduled, tariff()], 'WATER', true, 'scheduled');
+
+    expect(textOf(element)).toContain('Editar tarifa programada de acueducto');
+    expect(element.querySelector<HTMLInputElement>('input[formcontrolname=validFrom]')?.value).toBe(
+      '2099-02-01',
+    );
+    // Parte de la versión que se edita, no de la más reciente
+    expect(element.querySelectorAll('input[formcontrolname=value]')).toHaveLength(0);
+    type(element, 'input[formcontrolname=validFrom]', '2099-03-01');
+    type(element, 'input[formcontrolname=fixedCharge]', '9500');
+    await submit();
+
+    const request = context.http.expectOne(`${TARIFFS_URL}/scheduled`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toMatchObject({
+      serviceType: 'WATER',
+      serviceAreaId: area,
+      validFrom: '2099-03-01',
+      fixedCharge: 9500,
+      adjustments: [],
+    });
+    request.flush({ ...scheduled, validFrom: '2099-03-01', fixedCharge: 9500 });
+    await settle();
+
+    expect(document.body.textContent).toContain('Tarifa programada actualizada');
+    expect(context.router.navigate).toHaveBeenCalledWith(['/tarifas'], {
+      queryParams: { servicio: 'WATER' },
+    });
+  });
+
+  it('no edita una tarifa que ya está vigente', async () => {
+    await open([tariff()], 'WATER', true, tariff().id);
+
+    expect(textOf(element)).toContain('Esta tarifa ya no se puede editar');
+    expect(element.querySelector('form')).toBeNull();
   });
 });

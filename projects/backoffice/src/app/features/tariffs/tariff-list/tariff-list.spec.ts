@@ -112,6 +112,12 @@ describe('TariffList', () => {
     expect(text).toContain('Tarifas anteriores');
     expect(text).toContain('Nueva tarifa');
     expect(text).toContain('Simulador');
+    // Solo la programada se edita
+    const edit = [...element.querySelectorAll<HTMLAnchorElement>('a')].filter((link) =>
+      link.textContent?.includes('Editar'),
+    );
+    expect(edit).toHaveLength(1);
+    expect(edit[0].getAttribute('href')).toBe('/tarifas/next/editar?servicio=WATER');
   });
 
   it('muestra subsidios en pesos, qué cubre cada uno y el subsidio sobre el total', async () => {
@@ -171,6 +177,7 @@ describe('TariffList', () => {
     expect(text).not.toContain('Nueva tarifa');
     expect(text).not.toContain('Definir la tarifa');
     expect(text).not.toContain('Eliminar');
+    expect(text).not.toContain('Editar');
   });
 
   it('abre el servicio pedido en la URL', async () => {

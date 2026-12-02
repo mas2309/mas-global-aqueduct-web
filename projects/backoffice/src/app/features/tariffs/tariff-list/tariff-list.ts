@@ -141,6 +141,11 @@ export class TariffList {
     this.estimate.set(null);
   }
 
+  /** El formulario de edición carga las versiones del servicio de la tarifa. */
+  protected editParams(tariff: Tariff): Record<string, string> {
+    return { servicio: tariff.serviceType };
+  }
+
   protected newTariffParams(service: ServiceType): Record<string, string> {
     const area = this.area();
     return area ? { servicio: service, area } : { servicio: service };

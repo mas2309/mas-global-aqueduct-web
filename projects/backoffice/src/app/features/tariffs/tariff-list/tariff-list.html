@@ -103,6 +103,14 @@
         @if (session.canAdministerOrganization()) {
           <mat-card-actions align="end">
             <button mat-button (click)="remove(tariff)">Eliminar</button>
+            <a
+              mat-stroked-button
+              [routerLink]="['/tarifas', tariff.id, 'editar']"
+              [queryParams]="editParams(tariff)"
+            >
+              <mat-icon>edit</mat-icon>
+              Editar
+            </a>
           </mat-card-actions>
         }
       </mat-card>
