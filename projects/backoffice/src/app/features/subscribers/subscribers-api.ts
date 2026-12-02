@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ServiceType } from '../organizations/organization.models';
 import {
+  InitialReading,
   PortalLink,
   Property,
   PropertyRequest,
@@ -12,6 +13,11 @@ import {
 
 export const SUBSCRIBERS_URL = '/api/v1/subscribers';
 export const PROPERTIES_URL = '/api/v1/properties';
+
+/** Lectura de arranque del medidor de un servicio del predio. */
+export function initialReadingUrl(propertyId: string, service: ServiceType): string {
+  return `${PROPERTIES_URL}/${propertyId}/services/${service}/initial-reading`;
+}
 /** Prestador de la sesión: de aquí salen los servicios que se pueden conectar a un predio. */
 export const CURRENT_ORGANIZATION_URL = '/api/v1/organizations/current';
 
@@ -58,6 +64,15 @@ export class SubscribersApi {
     return this.http.put<Property>(`${PROPERTIES_URL}/${propertyId}/services/${service}`, {
       meterSerial,
     });
+  }
+
+  /** Lectura de arranque del medidor; solo se cambia mientras el predio no tenga lecturas del servicio. */
+  setInitialReading(
+    propertyId: string,
+    service: ServiceType,
+    value: number,
+  ): Observable<InitialReading> {
+    return this.http.put<InitialReading>(initialReadingUrl(propertyId, service), { value });
   }
 
   disconnectService(propertyId: string, service: ServiceType): Observable<Property> {
