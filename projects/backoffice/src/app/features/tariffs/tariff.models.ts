@@ -9,11 +9,46 @@ export interface TariffBlock {
   pricePerUnit: number;
 }
 
-/** Subsidio (porcentaje negativo) o contribución (positivo) para un uso y estrato. */
+/**
+ * Qué cubre un subsidio: el cargo fijo y el consumo básico (o todo el consumo si el prestador no tiene básico),
+ * o solo el cargo fijo.
+ */
+export type SubsidyBase = 'FIXED_CHARGE_AND_BASIC_CONSUMPTION' | 'FIXED_CHARGE';
+
+export const SUBSIDY_BASE_LABELS: Record<SubsidyBase, string> = {
+  FIXED_CHARGE_AND_BASIC_CONSUMPTION: 'Cargo fijo y consumo básico',
+  FIXED_CHARGE: 'Solo el cargo fijo',
+};
+
+/**
+ * Subsidio o contribución para un uso y estrato. Lleva `percent` (negativo un subsidio, positivo una
+ * contribución) o, solo un subsidio, `amount`: pesos al mes en negativo. `base` es lo que cubre el subsidio; en
+ * una contribución no se usa.
+ */
 export interface TariffAdjustment {
   usage: PropertyUsage;
   stratum: number | null;
+  percent: number | null;
+  amount?: number | null;
+  base?: SubsidyBase;
+}
+
+/**
+ * Segundo subsidio de un uso y estrato: porcentaje (positivo) que se descuenta de toda la factura, incluida la
+ * deuda anterior.
+ */
+export interface InvoiceDiscount {
+  usage: PropertyUsage;
+  stratum: number | null;
   percent: number;
+}
+
+/** Contribución por debajo del mínimo del perfil: `percent` es la que tiene la tarifa (0 si ninguna). */
+export interface ContributionWarning {
+  usage: PropertyUsage;
+  stratum: number | null;
+  percent: number;
+  minimum: number;
 }
 
 /** Versión de la tarifa de un servicio, vigente desde una fecha. */
@@ -29,17 +64,24 @@ export interface Tariff {
   fixedCharge: number;
   blocks: TariffBlock[];
   adjustments: TariffAdjustment[];
+  invoiceDiscounts: InvoiceDiscount[];
+  /** Usos y estratos que contribuyen menos del mínimo del perfil regulatorio. Es un aviso: la tarifa se guardó. */
+  contributionWarnings?: ContributionWarning[];
   createdAt: string;
 }
 
-export type TariffRequest = Omit<Tariff, 'id' | 'inEffect' | 'createdAt'>;
+export type TariffRequest = Omit<Tariff, 'id' | 'inEffect' | 'createdAt' | 'contributionWarnings'>;
 
 /** Liquidación de un consumo con la tarifa vigente. */
 export interface TariffCharge {
   fixedCharge: number;
   consumptionCharge: number;
+  /** En un subsidio en pesos, el porcentaje que resulta. */
   adjustmentPercent: number;
   adjustment: number;
+  /** Porcentaje que además se descuenta de toda la factura; 0 si no aplica. */
+  invoiceDiscountPercent: number;
+  /** Lo del servicio en el periodo, antes del descuento sobre toda la factura. */
   total: number;
   blocks: { units: number; pricePerUnit: number; amount: number }[];
 }

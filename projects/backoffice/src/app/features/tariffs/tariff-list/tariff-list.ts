@@ -35,10 +35,26 @@ import {
   STRATA,
 } from '../../subscribers/subscriber.models';
 import { CURRENT_ORGANIZATION_URL } from '../../subscribers/subscribers-api';
-import { blockLabel, Tariff, TariffAdjustment, TariffCharge, unitOf } from '../tariff.models';
+import {
+  blockLabel,
+  ContributionWarning,
+  InvoiceDiscount,
+  SUBSIDY_BASE_LABELS,
+  Tariff,
+  TariffAdjustment,
+  TariffCharge,
+  unitOf,
+} from '../tariff.models';
 import { TARIFFS_URL, TariffsApi } from '../tariffs-api';
 import { BillingSettingsDialog } from '../../invoices/billing-settings-dialog/billing-settings-dialog';
 import { BillingSettings } from '../../invoices/invoice.models';
+
+const PESOS = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+
+/** «Estrato 2» en uso residencial; el nombre del uso en los demás. */
+function targetLabel(rule: { usage: PropertyUsage; stratum: number | null }): string {
+  return rule.stratum !== null ? `Estrato ${rule.stratum}` : PROPERTY_USAGE_LABELS[rule.usage];
+}
 
 /** Tarifas del prestador: la vigente de cada servicio, sus versiones y un simulador de factura. */
 @Component({
@@ -139,13 +155,33 @@ export class TariffList {
     return METERED_SERVICES.has(service);
   }
 
-  protected adjustmentLabel(adjustment: TariffAdjustment): string {
-    const target =
-      adjustment.stratum !== null
-        ? `Estrato ${adjustment.stratum}`
-        : PROPERTY_USAGE_LABELS[adjustment.usage];
-    const kind = adjustment.percent < 0 ? 'subsidio' : 'contribución';
-    return `${target}: ${kind} del ${Math.abs(adjustment.percent)} %`;
+  /**
+   * «Estrato 1: subsidio del 10 % · solo el cargo fijo». Lo que cubre se indica en los subsidios de un servicio
+   * medido: sin medidor solo hay cargo fijo.
+   */
+  protected adjustmentLabel(adjustment: TariffAdjustment, tariff: Tariff): string {
+    const target = targetLabel(adjustment);
+    const coverage =
+      tariff.blocks.length > 0
+        ? ` · ${SUBSIDY_BASE_LABELS[adjustment.base ?? 'FIXED_CHARGE_AND_BASIC_CONSUMPTION'].toLowerCase()}`
+        : '';
+    const amount = adjustment.amount ?? null;
+    if (amount !== null) {
+      return `${target}: subsidio de $${PESOS.format(Math.abs(amount))} al mes${coverage}`;
+    }
+    const percent = adjustment.percent ?? 0;
+    return percent < 0
+      ? `${target}: subsidio del ${Math.abs(percent)} %${coverage}`
+      : `${target}: contribución del ${percent} %`;
+  }
+
+  /** «Estrato 5: contribución del 0 %, el mínimo es 50 %». */
+  protected warningLabel(warning: ContributionWarning): string {
+    return `${targetLabel(warning)}: contribución del ${warning.percent} %, el mínimo es ${warning.minimum} %`;
+  }
+
+  protected invoiceDiscountLabel(discount: InvoiceDiscount): string {
+    return `${targetLabel(discount)}: ${discount.percent} % sobre el total de la factura`;
   }
 
   protected simulate(): void {

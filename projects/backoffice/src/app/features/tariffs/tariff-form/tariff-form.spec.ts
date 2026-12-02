@@ -3,6 +3,7 @@ import { tariff } from '../../../../testing/billing-fixtures';
 import { access, authResponse } from '../../../../testing/fixtures';
 import { click, PageTestContext, settle, setUpPage, textOf, type } from '../../../../testing/setup';
 import { ServiceType } from '../../organizations/organization.models';
+import { REGULATORY_PROFILE_URL, RegulatoryProfile } from '../../regulatory/regulatory.models';
 import { Tariff } from '../tariff.models';
 import { TARIFFS_URL } from '../tariffs-api';
 import { TariffForm } from './tariff-form';
@@ -28,7 +29,12 @@ describe('TariffForm', () => {
 
   afterEach(() => context.http.verify());
 
-  async function open(existing: Tariff[], servicio: ServiceType = 'WATER'): Promise<void> {
+  /** @param invoiceDiscountsAllowed lo que dice el perfil regulatorio del prestador */
+  async function open(
+    existing: Tariff[],
+    servicio: ServiceType = 'WATER',
+    invoiceDiscountsAllowed = true,
+  ): Promise<void> {
     context = setUpPage({
       session: authResponse({ organization: access({ role: 'ORG_ADMIN' }) }),
     });
@@ -37,6 +43,9 @@ describe('TariffForm', () => {
     element = fixture.nativeElement;
     actions = fixture.componentInstance as unknown as Actions;
     await settle();
+    context.http
+      .expectOne(REGULATORY_PROFILE_URL)
+      .flush({ rules: { invoiceDiscountsAllowed } } as Partial<RegulatoryProfile>);
     context.http.expectOne(`${TARIFFS_URL}?serviceType=${servicio}`).flush(existing);
     await settle();
   }
@@ -51,7 +60,9 @@ describe('TariffForm', () => {
 
     expect(textOf(element)).toContain('Nueva tarifa de acueducto');
     expect(element.querySelectorAll('input[formcontrolname=upTo]')).toHaveLength(1);
-    expect(element.querySelectorAll('input[formcontrolname=percent]')).toHaveLength(2);
+    expect(element.querySelectorAll('input[formcontrolname=value]')).toHaveLength(2);
+    // Solo el subsidio elige qué cubre; la contribución va sobre todo lo facturado
+    expect(element.querySelectorAll('mat-select[formcontrolname=base]')).toHaveLength(1);
     type(element, 'input[formcontrolname=validFrom]', '2027-01-01');
     type(element, 'input[formcontrolname=fixedCharge]', '9000');
     await submit();
@@ -67,9 +78,15 @@ describe('TariffForm', () => {
         { upTo: null, pricePerUnit: 2500 },
       ],
       adjustments: [
-        { usage: 'RESIDENTIAL', stratum: 1, percent: -50 },
+        {
+          usage: 'RESIDENTIAL',
+          stratum: 1,
+          percent: -50,
+          base: 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+        },
         { usage: 'COMMERCIAL', stratum: null, percent: 20 },
       ],
+      invoiceDiscounts: [],
     });
     request.flush(tariff({ validFrom: '2027-01-01', inEffect: false }));
     await settle();
@@ -78,6 +95,127 @@ describe('TariffForm', () => {
     expect(context.router.navigate).toHaveBeenCalledWith(['/tarifas'], {
       queryParams: { servicio: 'WATER' },
     });
+  });
+
+  it('copia y envía subsidios en pesos, qué cubre cada uno y el subsidio sobre el total', async () => {
+    // Chiquinquirá: valor por estrato con 40 m³ incluidos; Cucaita: el estrato 2 subsidia solo el cargo
+    // fijo y además el 10 % de toda la factura; el estrato 3, el cargo fijo y el consumo básico
+    await open([
+      tariff({
+        fixedCharge: 20000,
+        blocks: [
+          { upTo: 40, pricePerUnit: 0 },
+          { upTo: null, pricePerUnit: 1000 },
+        ],
+        adjustments: [
+          { usage: 'RESIDENTIAL', stratum: 1, percent: null, amount: -12000, base: 'FIXED_CHARGE' },
+          { usage: 'RESIDENTIAL', stratum: 2, percent: -50, base: 'FIXED_CHARGE' },
+          {
+            usage: 'RESIDENTIAL',
+            stratum: 3,
+            percent: -15,
+            base: 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+          },
+        ],
+        invoiceDiscounts: [{ usage: 'RESIDENTIAL', stratum: 2, percent: 10 }],
+      }),
+    ]);
+
+    expect(element.querySelectorAll('mat-select[formcontrolname=base]')).toHaveLength(3);
+    expect(textOf(element)).toContain('Solo el cargo fijo');
+    expect(textOf(element)).toContain('quien no paga recibe el descuento otra vez');
+    expect(element.querySelectorAll('input[formcontrolname=percent]')).toHaveLength(1);
+    await submit();
+
+    const request = context.http.expectOne(TARIFFS_URL);
+    expect(request.request.body).toMatchObject({
+      adjustments: [
+        { usage: 'RESIDENTIAL', stratum: 1, percent: null, amount: -12000, base: 'FIXED_CHARGE' },
+        { usage: 'RESIDENTIAL', stratum: 2, percent: -50, base: 'FIXED_CHARGE' },
+        {
+          usage: 'RESIDENTIAL',
+          stratum: 3,
+          percent: -15,
+          base: 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+        },
+      ],
+      invoiceDiscounts: [{ usage: 'RESIDENTIAL', stratum: 2, percent: 10 }],
+    });
+    request.flush(tariff());
+  });
+
+  it('con perfil regulado no ofrece ni copia el subsidio sobre el total', async () => {
+    await open(
+      [tariff({ invoiceDiscounts: [{ usage: 'RESIDENTIAL', stratum: 2, percent: 10 }] })],
+      'WATER',
+      false,
+    );
+
+    expect(textOf(element)).not.toContain('Agregar subsidio sobre el total');
+    expect(textOf(element)).toContain('el perfil regulatorio ya no lo permite');
+    await submit();
+
+    expect(context.http.expectOne(TARIFFS_URL).request.body.invoiceDiscounts).toEqual([]);
+  });
+
+  it('avisa al guardar si una contribución queda por debajo del mínimo', async () => {
+    await open([tariff()]);
+
+    await submit();
+    context.http.expectOne(TARIFFS_URL).flush(
+      tariff({
+        contributionWarnings: [
+          { usage: 'COMMERCIAL', stratum: null, percent: 20, minimum: 50 },
+          { usage: 'INDUSTRIAL', stratum: null, percent: 0, minimum: 30 },
+        ],
+      }),
+    );
+    await settle();
+
+    expect(document.body.textContent).toContain(
+      'Atención: 2 contribución(es) por debajo del mínimo del perfil regulatorio',
+    );
+  });
+
+  it('un servicio sin medidor no pregunta qué cubre el subsidio', async () => {
+    await open([tariff({ serviceType: 'SANITATION', blocks: [] })], 'SANITATION');
+
+    expect(element.querySelectorAll('mat-select[formcontrolname=base]')).toHaveLength(0);
+    await submit();
+    expect(context.http.expectOne(TARIFFS_URL).request.body.adjustments[0]).toEqual({
+      usage: 'RESIDENTIAL',
+      stratum: 1,
+      percent: -50,
+      base: 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+    });
+  });
+
+  it('un porcentaje no pasa de 100, un valor en pesos sí', async () => {
+    await open([]);
+
+    actions.addAdjustment();
+    await settle();
+    const adjustment = (
+      fixture.componentInstance as unknown as {
+        adjustments: { at: (i: number) => { patchValue: (v: object) => void } };
+      }
+    ).adjustments.at(0);
+    adjustment.patchValue({ kind: 'SUBSIDY', value: 150 });
+    await submit();
+    expect(textOf(element)).toContain('El porcentaje no puede pasar de 100');
+    context.http.expectNone(TARIFFS_URL);
+
+    adjustment.patchValue({ kind: 'SUBSIDY_AMOUNT', value: 5000 });
+    await submit();
+    expect(context.http.expectOne(TARIFFS_URL).request.body.adjustments).toEqual([
+      {
+        usage: 'RESIDENTIAL',
+        stratum: 1,
+        percent: null,
+        amount: -5000,
+        base: 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+      },
+    ]);
   });
 
   it('crea la primera tarifa con un único precio', async () => {
