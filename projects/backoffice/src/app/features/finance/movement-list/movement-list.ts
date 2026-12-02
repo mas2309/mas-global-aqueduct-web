@@ -3,6 +3,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DATEPICKER } from '../../../shared/ui/datepicker';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -46,6 +47,7 @@ type TypeFilter = MovementType | 'ALL';
     MatTableModule,
     MatPaginatorModule,
     MatButtonModule,
+    DATEPICKER,
     MatButtonToggleModule,
     MatIconModule,
     MatFormFieldModule,

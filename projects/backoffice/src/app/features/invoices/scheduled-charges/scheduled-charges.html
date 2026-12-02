@@ -1,0 +1,32 @@
+<div class="section-header">
+  <h2>Otros cobros programados</h2>
+  @if (editable()) {
+    <button mat-stroked-button (click)="add()">
+      <mat-icon>add</mat-icon>
+      Agregar otro cobro
+    </button>
+  }
+</div>
+
+@if (charges.error()) {
+  <p class="muted" role="alert">No pudimos cargar los otros cobros programados.</p>
+} @else if (charges.hasValue()) {
+  @for (charge of charges.value(); track charge.id) {
+    <div class="charge">
+      <div class="what">
+        <strong>{{ charge.description }}</strong>
+        <span class="muted">Registrado el {{ charge.createdAt | date: 'longDate' }}</span>
+      </div>
+      <span class="amount">{{ charge.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</span>
+      <span class="chip" [attr.data-state]="charge.status">{{ statusLabels[charge.status] }}</span>
+      @if (editable() && charge.status === 'PENDING') {
+        <button mat-button (click)="remove(charge)">Quitar</button>
+      }
+    </div>
+  } @empty {
+    <p class="muted">
+      Sin otros cobros programados. Úsalos para un cobro suelto que la próxima factura debe traer,
+      por ejemplo la multa por no asistir a una reunión.
+    </p>
+  }
+}

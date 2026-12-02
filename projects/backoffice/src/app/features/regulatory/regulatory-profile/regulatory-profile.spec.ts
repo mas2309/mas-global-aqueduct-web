@@ -17,6 +17,7 @@ const FREE_RULES: RegulatoryRules = {
     percentBelow: 65,
     historyMonths: 6,
     reviewRequired: false,
+    firstReadingCeiling: 50,
   },
   minDeliveryDaysBeforeDue: null,
   legalInvoiceContent: false,

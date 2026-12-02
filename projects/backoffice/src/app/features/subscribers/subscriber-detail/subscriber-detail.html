@@ -222,6 +222,11 @@
       }
     }
 
+    <aq-scheduled-charges
+      [subscriberId]="person.id"
+      [editable]="canOperate && person.status === 'ACTIVE'"
+    />
+
     <aq-installment-plans
       [subscriberId]="person.id"
       [editable]="canOperate && person.status === 'ACTIVE'"

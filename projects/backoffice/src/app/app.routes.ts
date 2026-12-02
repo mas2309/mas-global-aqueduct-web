@@ -230,6 +230,13 @@ export const routes: Routes = [
               import('./features/tariffs/tariff-form/tariff-form').then((m) => m.TariffForm),
           },
           {
+            path: 'tarifas/:id/editar',
+            title: 'Editar tarifa · MAS Acueductos',
+            canActivate: [organizationAdminGuard],
+            loadComponent: () =>
+              import('./features/tariffs/tariff-form/tariff-form').then((m) => m.TariffForm),
+          },
+          {
             path: 'usuarios',
             title: 'Usuarios · MAS Acueductos',
             canActivate: [organizationAdminGuard],

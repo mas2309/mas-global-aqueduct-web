@@ -2,7 +2,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { ConfirmDialogData } from '../../../shared/ui/confirm-dialog';
-import { PERIOD_ID, reading, READING_ID, routeEntry } from '../../../../testing/billing-fixtures';
+import {
+  invoice,
+  INVOICE_ID,
+  PERIOD_ID,
+  reading,
+  READING_ID,
+  routeEntry,
+} from '../../../../testing/billing-fixtures';
+import { access, authResponse } from '../../../../testing/fixtures';
+import { OrganizationRole } from '../../../core/auth/auth.models';
+import { Invoice } from '../../invoices/invoice.models';
 import { PageTestContext, settle, setUpPage, textOf, type } from '../../../../testing/setup';
 import { PROPERTY_ID } from '../../../../testing/subscriber-fixtures';
 import { Reading, RouteEntry } from '../reading.models';
@@ -21,13 +31,24 @@ describe('ReadingRow', () => {
 
   afterEach(() => context.http.verify());
 
-  async function render(entry: RouteEntry, editable = true): Promise<void> {
-    context = setUpPage();
+  async function render(
+    entry: RouteEntry,
+    editable = true,
+    options: { bill?: Invoice; role?: OrganizationRole } = {},
+  ): Promise<void> {
+    context = setUpPage(
+      options.role
+        ? { session: authResponse({ organization: access({ role: options.role }) }) }
+        : {},
+    );
     fixture = TestBed.createComponent(ReadingRow);
     fixture.componentRef.setInput('entry', entry);
     fixture.componentRef.setInput('periodId', PERIOD_ID);
     fixture.componentRef.setInput('serviceType', 'WATER');
     fixture.componentRef.setInput('editable', editable);
+    if (options.bill) {
+      fixture.componentRef.setInput('invoice', options.bill);
+    }
     element = fixture.nativeElement;
     changed = [];
     fixture.componentInstance.changed.subscribe((value) => changed.push(value));
@@ -122,6 +143,23 @@ describe('ReadingRow', () => {
     request.flush(reading({ currentReading: 300, consumption: 180, unusual: true }));
   });
 
+  it('en un predio sin historial pregunta si el consumo pasa del tope', async () => {
+    // Sin promedio: solo el tope de 50 m³. 120 → 1620 serían 1500 m³ (escribió un dígito de más)
+    await render(routeEntry({ averageConsumption: null, unusualAbove: 50, unusualBelow: null }));
+    const dialog = TestBed.inject(MatDialog);
+    const open = vi
+      .spyOn(dialog, 'open')
+      .mockImplementation(() => ({ afterClosed: () => of(false) }) as never);
+
+    await enter(CURRENT, '1620');
+    button('Guardar').click();
+    const data = open.mock.calls[0][1]?.data as ConfirmDialogData;
+    expect(data.message).toContain('1500 m³');
+    expect(data.message).toContain('sin historial');
+    expect(data.message).not.toContain('promedio');
+    context.http.expectNone(RECORD_URL);
+  });
+
   it('no pregunta por un consumo normal', async () => {
     await render(routeEntry({ averageConsumption: 20, unusualAbove: 40, unusualBelow: null }));
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
@@ -214,6 +252,40 @@ describe('ReadingRow', () => {
     await settle();
     expect(textOf(element)).toContain('No se puede eliminar');
     expect(changed).toEqual([]);
+  });
+
+  it('con la factura pagada no deja corregir y le dice al administrador que reverse el pago', async () => {
+    await render(routeEntry({ reading: reading() }), true, {
+      bill: invoice({ state: 'PAID' }),
+      role: 'ORG_ADMIN',
+    });
+
+    expect(element.querySelector('input')).toBeNull();
+    expect(element.querySelector('button')).toBeNull();
+    expect(textOf(element)).toContain('Actual135');
+    expect(textOf(element)).toContain('primero reversa el pago');
+    expect(element.querySelector(`.row-note a[href="/facturas/${INVOICE_ID}"]`)).not.toBeNull();
+  });
+
+  it('con la factura pagada el operario sabe que solo el administrador la corrige', async () => {
+    await render(routeEntry({ reading: reading() }), true, {
+      bill: invoice({ state: 'PAID' }),
+      role: 'OPERATOR',
+    });
+
+    expect(element.querySelector('input')).toBeNull();
+    expect(textOf(element)).toContain('solo el administrador puede corregir');
+    expect(element.querySelector('.row-note a')).toBeNull();
+  });
+
+  it('con la factura pendiente se sigue corrigiendo', async () => {
+    await render(routeEntry({ reading: reading() }), true, {
+      bill: invoice({ state: 'PENDING' }),
+      role: 'OPERATOR',
+    });
+
+    expect(element.querySelector(CURRENT)).not.toBeNull();
+    expect(element.querySelector('.row-note')).toBeNull();
   });
 
   it('en un periodo cerrado solo muestra los valores', async () => {

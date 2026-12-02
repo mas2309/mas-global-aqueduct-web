@@ -20,6 +20,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DATEPICKER } from '../../../shared/ui/datepicker';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -124,7 +125,8 @@ function firstDayOfNextMonth(): string {
 
 /**
  * Nueva versión de la tarifa de un servicio. Parte de una copia de la vigente para que subir precios sea cambiar
- * unos números y la fecha, sin volver a escribir los rangos.
+ * unos números y la fecha, sin volver a escribir los rangos. Con `id` corrige una versión programada que aún no ha
+ * entrado en vigencia.
  */
 @Component({
   selector: 'aq-tariff-form',
@@ -137,6 +139,7 @@ function firstDayOfNextMonth(): string {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    DATEPICKER,
     MatIconModule,
   ],
   templateUrl: './tariff-form.html',
@@ -157,6 +160,14 @@ export class TariffForm {
   readonly servicio = input<ServiceType>('WATER');
   /** Área de la tarifa (query param `area`); sin ella es la tarifa general. */
   readonly area = input<string>();
+  /** Versión programada a corregir (ruta `tarifas/:id/editar`); sin él se crea una versión nueva. */
+  readonly id = input<string>();
+
+  protected readonly editing = computed(() => this.id() !== undefined);
+  /** La versión que se corrige, ya cargada; `null` mientras carga o al crear. */
+  protected readonly revised = signal<Tariff | null>(null);
+  /** La versión pedida no existe o ya entró en vigencia: no hay nada que corregir. */
+  protected readonly notEditable = signal(false);
 
   protected readonly metered = computed(() => METERED_SERVICES.has(this.servicio()));
   protected readonly unit = computed(() => unitOf(this.servicio()));
@@ -186,16 +197,30 @@ export class TariffForm {
   private prefilled = false;
 
   constructor() {
-    // Copia la tarifa más reciente como punto de partida, una sola vez
+    // Al editar carga la versión programada; al crear copia la más reciente como punto de partida. Una sola vez
     effect(() => {
       if (!this.existing.hasValue() || this.prefilled) {
         return;
       }
-      const latest = this.existing
-        .value()
-        .find((tariff) => (tariff.serviceAreaId ?? undefined) === this.area());
+      const id = this.id();
+      const versions = this.existing.value();
       untracked(() => {
         this.prefilled = true;
+        if (id !== undefined) {
+          const tariff = versions.find((version) => version.id === id);
+          if (!tariff || tariff.inEffect || !this.isScheduled(tariff)) {
+            this.notEditable.set(true);
+            this.changeDetector.markForCheck();
+            return;
+          }
+          this.revised.set(tariff);
+          this.form.controls.validFrom.setValue(tariff.validFrom);
+          this.copy(tariff);
+          return;
+        }
+        const latest = versions.find(
+          (tariff) => (tariff.serviceAreaId ?? undefined) === this.area(),
+        );
         if (latest) {
           this.copy(latest);
         }
@@ -270,9 +295,14 @@ export class TariffForm {
       this.error.set('Los límites de los rangos deben ir de menor a mayor.');
       return;
     }
+    const revised = this.revised();
+    if (this.editing() && !revised) {
+      return;
+    }
     const request: TariffRequest = {
       serviceType: this.servicio(),
-      serviceAreaId: this.area(),
+      // Al corregir, el área es la de la versión: no cambia
+      serviceAreaId: revised ? revised.serviceAreaId : this.area(),
       validFrom: value.validFrom,
       fixedCharge: value.fixedCharge,
       blocks: this.metered()
@@ -314,9 +344,14 @@ export class TariffForm {
     };
     this.saving.set(true);
     this.error.set(null);
-    this.api.create(request).subscribe({
+    const save$ = revised ? this.api.update(revised.id, request) : this.api.create(request);
+    save$.subscribe({
       next: (tariff) => {
-        const saved = tariff.inEffect ? 'Tarifa guardada: ya está vigente' : 'Tarifa programada';
+        const saved = tariff.inEffect
+          ? 'Tarifa guardada: ya está vigente'
+          : revised
+            ? 'Tarifa programada actualizada'
+            : 'Tarifa programada';
         const warnings = tariff.contributionWarnings?.length ?? 0;
         this.notifier.success(
           warnings > 0
@@ -332,11 +367,23 @@ export class TariffForm {
             'Revisa la tarifa: hay un uso y estrato repetido, un valor no válido o un subsidio en ' +
             'pesos mayor que el cargo fijo.',
           403: 'Solo el administrador del prestador puede cambiar las tarifas.',
+          404: 'La tarifa ya no existe: pudo haber sido eliminada.',
           409: 'Ya existe una tarifa de este servicio con esa fecha de vigencia.',
-          422: 'El prestador no ofrece este servicio, o un subsidio supera el tope de su estrato.',
+          422: revised
+            ? 'La tarifa ya entró en vigencia y no se puede editar, o un subsidio supera el tope de su estrato.'
+            : 'El prestador no ofrece este servicio, o un subsidio supera el tope de su estrato.',
         });
       },
     });
+  }
+
+  /** Aún no empieza: su fecha es posterior a hoy (fecha local, como la del acueducto). */
+  private isScheduled(tariff: Tariff): boolean {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate(),
+    ).padStart(2, '0')}`;
+    return tariff.validFrom > today;
   }
 
   private copy(tariff: Tariff): void {

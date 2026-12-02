@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { problemMessage, toProblem } from '../../../core/api/problem';
+import { SessionStore } from '../../../core/auth/session-store';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/ui/confirm-dialog';
 import { Invoice } from '../../invoices/invoice.models';
 import { ServiceType } from '../../organizations/organization.models';
@@ -46,6 +47,8 @@ import { ReviewDialog, ReviewDialogData } from '../review-dialog/review-dialog';
 export class ReadingRow {
   private readonly api = inject(ReadingsApi);
   private readonly dialog = inject(MatDialog);
+  /** Solo el administrador reversa pagos: es el único que puede destrabar una lectura con factura pagada. */
+  protected readonly isAdmin = inject(SessionStore).canAdministerOrganization;
 
   readonly entry = input.required<RouteEntry>();
   readonly periodId = input.required<string>();
@@ -73,6 +76,14 @@ export class ReadingRow {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  /**
+   * La factura de la lectura ya está pagada (directamente o con una posterior): la lectura no cambia. Para
+   * corregirla, el administrador primero reversa el pago.
+   */
+  protected readonly paid = computed(() => this.invoice()?.state === 'PAID');
+  /** Se puede digitar: periodo abierto, rol con permiso y factura sin pagar. */
+  protected readonly canEdit = computed(() => this.editable() && !this.paid());
+
   /** Sin historial o con medidor nuevo, la lectura anterior la indica quien digita. */
   protected readonly needsInitial = computed(
     () => this.entry().previousReading === null || this.meterReplaced(),
@@ -98,7 +109,7 @@ export class ReadingRow {
 
   protected save(): void {
     const current = this.current();
-    if (current === null || Number.isNaN(current) || !this.editable() || this.saving()) {
+    if (current === null || Number.isNaN(current) || !this.canEdit() || this.saving()) {
       return;
     }
     if (current < this.previous()) {
@@ -110,12 +121,15 @@ export class ReadingRow {
     const consumption = current - this.previous();
     if (!this.meterReplaced() && this.isUnusual(consumption)) {
       const average = this.entry().averageConsumption;
+      const unit = this.unit();
+      // Sin promedio (predio sin historia) solo hay un tope: no se dice «distinto a lo normal»
+      const reason =
+        typeof average === 'number'
+          ? `muy distinto a lo normal en este predio (su promedio es de ${average} ${unit})`
+          : `más de ${this.entry().unusualAbove} ${unit}, mucho para un predio sin historial`;
       const data: ConfirmDialogData = {
         title: '¿La lectura es correcta?',
-        message:
-          `El consumo sería de ${consumption} ${this.unit()}, muy distinto a lo normal en este predio` +
-          (typeof average === 'number' ? ` (su promedio es de ${average} ${this.unit()})` : '') +
-          '. Revisa la lectura antes de guardarla.',
+        message: `El consumo sería de ${consumption} ${unit}, ${reason}. Revisa la lectura antes de guardarla.`,
         confirmLabel: 'Sí, guardar',
       };
       this.dialog

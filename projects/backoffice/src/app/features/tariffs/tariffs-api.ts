@@ -15,6 +15,11 @@ export class TariffsApi {
     return this.http.post<Tariff>(TARIFFS_URL, request);
   }
 
+  /** Corrige una versión que aún no ha entrado en vigencia: fecha y valores, mismo servicio y área. */
+  update(id: string, request: TariffRequest): Observable<Tariff> {
+    return this.http.put<Tariff>(`${TARIFFS_URL}/${id}`, request);
+  }
+
   /** Solo se pueden eliminar versiones que aún no han entrado en vigencia. */
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${TARIFFS_URL}/${id}`);

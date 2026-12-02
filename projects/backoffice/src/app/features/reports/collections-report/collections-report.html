@@ -15,15 +15,27 @@
       <mat-label>Desde</mat-label>
       <input
         matInput
-        type="date"
+        [matDatepicker]="fromPicker"
         name="from"
+        placeholder="dd/mm/aaaa"
         [ngModel]="from()"
-        (ngModelChange)="from.set($event)"
+        (ngModelChange)="from.set($event ?? '')"
       />
+      <mat-datepicker-toggle matIconSuffix [for]="fromPicker" />
+      <mat-datepicker #fromPicker />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Hasta</mat-label>
-      <input matInput type="date" name="to" [ngModel]="to()" (ngModelChange)="to.set($event)" />
+      <input
+        matInput
+        [matDatepicker]="toPicker"
+        name="to"
+        placeholder="dd/mm/aaaa"
+        [ngModel]="to()"
+        (ngModelChange)="to.set($event ?? '')"
+      />
+      <mat-datepicker-toggle matIconSuffix [for]="toPicker" />
+      <mat-datepicker #toPicker />
     </mat-form-field>
     <button mat-button (click)="today()">Hoy</button>
     <button mat-button (click)="thisMonth()">Este mes</button>

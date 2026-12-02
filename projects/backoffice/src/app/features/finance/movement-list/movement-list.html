@@ -20,21 +20,27 @@
       <mat-label>Desde</mat-label>
       <input
         matInput
-        type="date"
+        [matDatepicker]="fromPicker"
         name="from"
+        placeholder="dd/mm/aaaa"
         [ngModel]="from()"
-        (ngModelChange)="changeRange($event, to())"
+        (ngModelChange)="changeRange($event ?? '', to())"
       />
+      <mat-datepicker-toggle matIconSuffix [for]="fromPicker" />
+      <mat-datepicker #fromPicker />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Hasta</mat-label>
       <input
         matInput
-        type="date"
+        [matDatepicker]="toPicker"
         name="to"
+        placeholder="dd/mm/aaaa"
         [ngModel]="to()"
-        (ngModelChange)="changeRange(from(), $event)"
+        (ngModelChange)="changeRange(from(), $event ?? '')"
       />
+      <mat-datepicker-toggle matIconSuffix [for]="toPicker" />
+      <mat-datepicker #toPicker />
     </mat-form-field>
     <mat-button-toggle-group
       [value]="type()"

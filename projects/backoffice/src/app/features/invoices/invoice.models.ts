@@ -6,12 +6,44 @@ import { Page, ServiceType } from '../organizations/organization.models';
 export type InvoiceState = 'PENDING' | 'OVERDUE' | 'CARRIED' | 'PAID';
 export type PaymentMethod = 'CASH' | 'BANK';
 
-/** Cuota de una financiación cobrada en la factura: «cuota 3 de 12». */
+/**
+ * Cuota de una financiación cobrada en la factura: «cuota 3 de 12». Con `otherCharge` es un otro cobro programado
+ * por la oficina (una multa): se muestra entre los otros cobros, solo con su concepto.
+ */
 export interface InvoiceInstallment {
   planId: string;
   description: string;
   number: number;
   count: number;
+  amount: number;
+  otherCharge?: boolean;
+}
+
+/** `PENDING`: va en la próxima factura. `BILLED`: ya va en una. `REMOVED`: se quitó y no se cobrará. */
+export type ScheduledChargeStatus = 'PENDING' | 'BILLED' | 'REMOVED';
+
+export const SCHEDULED_CHARGE_STATUS_LABELS: Record<ScheduledChargeStatus, string> = {
+  PENDING: 'Pendiente',
+  BILLED: 'Facturado',
+  REMOVED: 'Quitado',
+};
+
+/**
+ * Otro cobro programado: un cobro suelto para un suscriptor (la multa por no asistir a una reunión) que su próxima
+ * factura ya trae. No es un cobro global ni una financiación.
+ */
+export interface ScheduledCharge {
+  id: string;
+  subscriberId: string;
+  description: string;
+  amount: number;
+  status: ScheduledChargeStatus;
+  createdAt: string;
+}
+
+export interface ScheduledChargeRequest {
+  subscriberId: string;
+  description: string;
   amount: number;
 }
 
@@ -31,6 +63,8 @@ export interface Invoice {
   subscriberCode: number;
   subscriberName: string;
   address: string;
+  /** Medidor al facturar: distingue las facturas de un suscriptor con varios predios; null sin medidor. */
+  meterSerial?: string | null;
   serviceType: ServiceType;
   previousReading: number;
   currentReading: number;

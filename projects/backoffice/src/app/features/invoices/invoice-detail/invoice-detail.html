@@ -42,6 +42,10 @@
           </dd>
           <dt>Predio</dt>
           <dd>{{ bill.address }}</dd>
+          @if (bill.meterSerial) {
+            <dt>Medidor</dt>
+            <dd>{{ bill.meterSerial }}</dd>
+          }
           @if (metered) {
             <dt>Lectura</dt>
             <dd>
@@ -97,13 +101,15 @@
               </tr>
             }
             @for (installment of bill.installments; track installment.planId) {
-              <tr>
-                <th scope="row">
-                  {{ installment.description }} (cuota {{ installment.number }} de
-                  {{ installment.count }})
-                </th>
-                <td>{{ installment.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
-              </tr>
+              @if (!installment.otherCharge) {
+                <tr>
+                  <th scope="row">
+                    {{ installment.description }} (cuota {{ installment.number }} de
+                    {{ installment.count }})
+                  </th>
+                  <td>{{ installment.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+                </tr>
+              }
             }
             @if (bill.otherCharges > 0) {
               <tr>
@@ -115,6 +121,15 @@
                 </th>
                 <td>{{ bill.otherCharges | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
               </tr>
+            }
+            <!-- Otros cobros que programó la oficina (una multa): solo su concepto -->
+            @for (installment of bill.installments; track installment.planId) {
+              @if (installment.otherCharge) {
+                <tr>
+                  <th scope="row">{{ installment.description }}</th>
+                  <td>{{ installment.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+                </tr>
+              }
             }
             @if (bill.previousDebt > 0) {
               <tr class="debt">
