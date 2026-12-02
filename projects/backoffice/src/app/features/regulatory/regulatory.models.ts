@@ -39,6 +39,13 @@ export interface ContributionFloors {
   industrial: number | null;
 }
 
+export interface ContributionFloors {
+  stratum5: number | null;
+  stratum6: number | null;
+  commercial: number | null;
+  industrial: number | null;
+}
+
 export interface RegulatoryRules {
   basicConsumption: number | null;
   /** Porcentaje máximo de subsidio por estrato; un estrato sin entrada no tiene tope. */
