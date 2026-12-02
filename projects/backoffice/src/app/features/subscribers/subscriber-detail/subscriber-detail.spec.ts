@@ -9,7 +9,7 @@ import {
   subscriber,
   SUBSCRIBER_ID,
 } from '../../../../testing/subscriber-fixtures';
-import { PLANS_URL } from '../../invoices/invoices-api';
+import { PLANS_URL, SCHEDULED_CHARGES_URL } from '../../invoices/invoices-api';
 import { ServiceType } from '../../organizations/organization.models';
 import { Property, PropertyService, Subscriber } from '../subscriber.models';
 import { CURRENT_ORGANIZATION_URL, PROPERTIES_URL, SUBSCRIBERS_URL } from '../subscribers-api';
@@ -68,6 +68,7 @@ describe('SubscriberDetail', () => {
       .flush(organization({ services: ['WATER', 'SANITATION'] }));
     await settle();
     // La ficha incluye las financiaciones del suscriptor
+    context.http.expectOne(`${SCHEDULED_CHARGES_URL}?subscriberId=${SUBSCRIBER_ID}`).flush([]);
     context.http.expectOne(`${PLANS_URL}?subscriberId=${SUBSCRIBER_ID}`).flush([]);
     context.http.expectOne(`/api/v1/connection-fees?subscriberId=${SUBSCRIBER_ID}`).flush([]);
     context.http

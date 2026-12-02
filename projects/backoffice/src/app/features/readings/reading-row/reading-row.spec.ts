@@ -2,7 +2,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { ConfirmDialogData } from '../../../shared/ui/confirm-dialog';
-import { PERIOD_ID, reading, READING_ID, routeEntry } from '../../../../testing/billing-fixtures';
+import {
+  invoice,
+  INVOICE_ID,
+  PERIOD_ID,
+  reading,
+  READING_ID,
+  routeEntry,
+} from '../../../../testing/billing-fixtures';
+import { access, authResponse } from '../../../../testing/fixtures';
+import { OrganizationRole } from '../../../core/auth/auth.models';
+import { Invoice } from '../../invoices/invoice.models';
 import { PageTestContext, settle, setUpPage, textOf, type } from '../../../../testing/setup';
 import { PROPERTY_ID } from '../../../../testing/subscriber-fixtures';
 import { Reading, RouteEntry } from '../reading.models';
@@ -21,13 +31,24 @@ describe('ReadingRow', () => {
 
   afterEach(() => context.http.verify());
 
-  async function render(entry: RouteEntry, editable = true): Promise<void> {
-    context = setUpPage();
+  async function render(
+    entry: RouteEntry,
+    editable = true,
+    options: { bill?: Invoice; role?: OrganizationRole } = {},
+  ): Promise<void> {
+    context = setUpPage(
+      options.role
+        ? { session: authResponse({ organization: access({ role: options.role }) }) }
+        : {},
+    );
     fixture = TestBed.createComponent(ReadingRow);
     fixture.componentRef.setInput('entry', entry);
     fixture.componentRef.setInput('periodId', PERIOD_ID);
     fixture.componentRef.setInput('serviceType', 'WATER');
     fixture.componentRef.setInput('editable', editable);
+    if (options.bill) {
+      fixture.componentRef.setInput('invoice', options.bill);
+    }
     element = fixture.nativeElement;
     changed = [];
     fixture.componentInstance.changed.subscribe((value) => changed.push(value));
@@ -214,6 +235,40 @@ describe('ReadingRow', () => {
     await settle();
     expect(textOf(element)).toContain('No se puede eliminar');
     expect(changed).toEqual([]);
+  });
+
+  it('con la factura pagada no deja corregir y le dice al administrador que reverse el pago', async () => {
+    await render(routeEntry({ reading: reading() }), true, {
+      bill: invoice({ state: 'PAID' }),
+      role: 'ORG_ADMIN',
+    });
+
+    expect(element.querySelector('input')).toBeNull();
+    expect(element.querySelector('button')).toBeNull();
+    expect(textOf(element)).toContain('Actual135');
+    expect(textOf(element)).toContain('primero reversa el pago');
+    expect(element.querySelector(`.row-note a[href="/facturas/${INVOICE_ID}"]`)).not.toBeNull();
+  });
+
+  it('con la factura pagada el operario sabe que solo el administrador la corrige', async () => {
+    await render(routeEntry({ reading: reading() }), true, {
+      bill: invoice({ state: 'PAID' }),
+      role: 'OPERATOR',
+    });
+
+    expect(element.querySelector('input')).toBeNull();
+    expect(textOf(element)).toContain('solo el administrador puede corregir');
+    expect(element.querySelector('.row-note a')).toBeNull();
+  });
+
+  it('con la factura pendiente se sigue corrigiendo', async () => {
+    await render(routeEntry({ reading: reading() }), true, {
+      bill: invoice({ state: 'PENDING' }),
+      role: 'OPERATOR',
+    });
+
+    expect(element.querySelector(CURRENT)).not.toBeNull();
+    expect(element.querySelector('.row-note')).toBeNull();
   });
 
   it('en un periodo cerrado solo muestra los valores', async () => {
