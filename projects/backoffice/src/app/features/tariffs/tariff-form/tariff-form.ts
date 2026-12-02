@@ -20,6 +20,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DATEPICKER } from '../../../shared/ui/datepicker';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -138,6 +139,7 @@ function firstDayOfNextMonth(): string {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    DATEPICKER,
     MatIconModule,
   ],
   templateUrl: './tariff-form.html',

@@ -9,7 +9,14 @@
     <div class="row">
       <mat-form-field appearance="outline">
         <mat-label>Fecha</mat-label>
-        <input matInput type="date" formControlName="date" />
+        <input
+          matInput
+          [matDatepicker]="datePicker"
+          formControlName="date"
+          placeholder="dd/mm/aaaa"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="datePicker" />
+        <mat-datepicker #datePicker />
         @if (form.controls.date.invalid) {
           <mat-error>Indica la fecha</mat-error>
         }

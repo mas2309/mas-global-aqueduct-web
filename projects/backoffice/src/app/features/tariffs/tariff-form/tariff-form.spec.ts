@@ -315,8 +315,9 @@ describe('TariffForm', () => {
     await open([scheduled, tariff()], 'WATER', true, 'scheduled');
 
     expect(textOf(element)).toContain('Editar tarifa programada de acueducto');
+    // El calendario muestra día/mes/año; el formulario guarda la fecha ISO
     expect(element.querySelector<HTMLInputElement>('input[formcontrolname=validFrom]')?.value).toBe(
-      '2099-02-01',
+      '01/02/2099',
     );
     // Parte de la versión que se edita, no de la más reciente
     expect(element.querySelectorAll('input[formcontrolname=value]')).toHaveLength(0);
