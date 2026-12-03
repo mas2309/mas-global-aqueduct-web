@@ -11,10 +11,14 @@
   <mat-card appearance="outlined">
     <mat-card-content>
       <p>
-        Carga de una vez los suscriptores desde un archivo CSV (se puede guardar desde Excel). Cada
-        fila crea el suscriptor con su predio y su servicio.
+        Carga de una vez los suscriptores desde un archivo CSV o Excel. Cada fila crea el suscriptor
+        con su predio y su servicio.
       </p>
       <ul class="notes">
+        <li>
+          Lo más fácil es usar la plantilla. Si el archivo viene de otro programa, te mostramos qué
+          dato es cada columna para que lo confirmes antes de importar.
+        </li>
         <li>
           Solo <strong>nombre</strong> y <strong>dirección</strong> son obligatorias (con o sin
           tilde).
@@ -36,74 +40,23 @@
           Importar dos veces el mismo archivo duplica los suscriptores que no tengan documento.
         </li>
       </ul>
-      <div class="actions">
+      <aq-import-assistant
+        kind="subscribers"
+        one="suscriptor"
+        many="suscriptores"
+        fileLabel="Archivo de suscriptores (CSV o Excel)"
+        unreadable="No pudimos leer el archivo. Debe ser un CSV o un Excel con encabezados y máximo 2.000 filas. El archivo «Para Excel» de la lista de suscriptores no sirve para importar."
+        forbidden="Solo el administrador del prestador importa suscriptores."
+        doneLink="/suscriptores"
+        doneLinkLabel="Ver suscriptores"
+      >
         <button mat-button (click)="downloadTemplate()">
           <mat-icon>download</mat-icon>
           Descargar plantilla
         </button>
-        <input
-          #picker
-          type="file"
-          accept=".csv,text/csv"
-          class="cdk-visually-hidden"
-          aria-label="Archivo CSV de suscriptores"
-          (change)="chooseFile($event)"
-        />
-        <button mat-stroked-button [disabled]="busy()" (click)="picker.click()">
-          <mat-icon>upload_file</mat-icon>
-          Elegir archivo
-        </button>
-      </div>
+      </aq-import-assistant>
     </mat-card-content>
   </mat-card>
-
-  @if (busy()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Procesando archivo" />
-  }
-
-  @if (review(); as result) {
-    <div aria-live="polite">
-      @if (imported() !== null) {
-        <div class="state">
-          <mat-icon aria-hidden="true">check_circle</mat-icon>
-          <p>Se importaron {{ imported() }} suscriptores.</p>
-          <a mat-flat-button routerLink="/suscriptores">Ver suscriptores</a>
-        </div>
-      } @else if (result.errors.length === 0) {
-        <div class="state">
-          <p>
-            <strong>{{ file()?.name }}</strong> está bien: {{ result.rows }}
-            {{ result.rows === 1 ? 'suscriptor' : 'suscriptores' }} para importar.
-          </p>
-          <button mat-flat-button [disabled]="busy() || result.rows === 0" (click)="importFile()">
-            Importar
-          </button>
-        </div>
-      } @else {
-        <h2 class="section-title">{{ file()?.name }} tiene errores: no se importó nada</h2>
-        <table class="errors">
-          <caption class="cdk-visually-hidden">
-            Errores del archivo
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Línea</th>
-              <th scope="col">Problema</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (error of result.errors; track error.line) {
-              <tr>
-                <td>{{ error.line }}</td>
-                <td>{{ error.message }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        <p class="muted">La línea 1 es el encabezado. Se muestran máximo 50 errores.</p>
-      }
-    </div>
-  }
 
   <aq-history-import />
 </section>

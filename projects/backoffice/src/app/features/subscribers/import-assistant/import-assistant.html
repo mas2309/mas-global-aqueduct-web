@@ -1,0 +1,249 @@
+<div class="actions">
+  <ng-content />
+  <input
+    #picker
+    type="file"
+    accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+    class="cdk-visually-hidden"
+    [attr.aria-label]="fileLabel()"
+    (change)="chooseFile($event)"
+  />
+  <button mat-stroked-button [disabled]="busy()" (click)="picker.click()">
+    <mat-icon>upload_file</mat-icon>
+    Elegir archivo
+  </button>
+</div>
+
+@if (step() !== null && step() !== 'done' && analysis()) {
+  <ol class="steps" aria-label="Pasos de la carga">
+    <li [attr.aria-current]="step() === 'columns' ? 'step' : null">Columnas</li>
+    <li [attr.aria-current]="step() === 'values' ? 'step' : null">Valores</li>
+    <li [attr.aria-current]="step() === 'review' ? 'step' : null">Revisión</li>
+  </ol>
+}
+
+@if (busy()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Procesando archivo" />
+}
+
+<div aria-live="polite">
+  @switch (step()) {
+    @case ('columns') {
+      @if (analysis(); as current) {
+        <h2 class="step-title">¿Qué es cada columna de {{ file()?.name }}?</h2>
+        <p class="muted">
+          El archivo no viene como la plantilla. Revisa la propuesta: elige a qué dato corresponde
+          cada columna o «No cargar». {{ current.rows }}
+          {{ current.rows === 1 ? 'fila' : 'filas' }} con datos.
+        </p>
+        @if (questions().length > 0) {
+          <div class="questions" role="note">
+            <mat-icon aria-hidden="true">help_outline</mat-icon>
+            <div>
+              <strong>El asistente tiene dudas:</strong>
+              <ul>
+                @for (question of questions(); track $index) {
+                  <li>{{ question }}</li>
+                }
+              </ul>
+            </div>
+          </div>
+        }
+        @if (assisted()) {
+          <p class="muted assisted">
+            <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+            Propuesta con ayuda del asistente de IA: revísala antes de seguir.
+          </p>
+        }
+        <table class="grid">
+          <caption class="cdk-visually-hidden">
+            Columnas del archivo
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Columna del archivo</th>
+              <th scope="col">Ejemplos</th>
+              <th scope="col">Se carga como</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (column of current.columns; track column.name) {
+              <tr>
+                <th scope="row">{{ column.header || '(sin encabezado)' }}</th>
+                <td class="muted">{{ column.samples.join(' · ') }}</td>
+                <td>
+                  <select
+                    class="choice"
+                    [attr.aria-label]="'Dato de la columna ' + (column.header || column.name)"
+                    (change)="setColumn(column.name, $event)"
+                  >
+                    <option value="">No cargar</option>
+                    @for (option of catalog()?.columns ?? []; track option.name) {
+                      <option
+                        [value]="option.name"
+                        [selected]="columnChoices()[column.name] === option.name"
+                      >
+                        {{ label(option.name) }}
+                      </option>
+                    }
+                  </select>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (missing().length > 0) {
+          <p class="warning">Falta asignar: {{ missing().join('; ') }}.</p>
+        }
+        <div class="step-actions">
+          <button
+            mat-flat-button
+            [disabled]="busy() || missing().length > 0"
+            (click)="confirmColumns()"
+          >
+            Continuar
+          </button>
+        </div>
+      }
+    }
+    @case ('values') {
+      <h2 class="step-title">¿Qué es cada valor?</h2>
+      <p class="muted">
+        Estas columnas aceptan solo ciertos valores. Elige el que corresponde a cada uno del
+        archivo.
+      </p>
+      @for (column of closedColumns(); track column.name) {
+        <h3 class="column-title">
+          {{ label(column.target!) }} <span class="muted">(columna «{{ column.header }}»)</span>
+        </h3>
+        <table class="grid">
+          <caption class="cdk-visually-hidden">
+            Valores de
+            {{
+              label(column.target!)
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Valor del archivo</th>
+              <th scope="col">Filas</th>
+              <th scope="col">Corresponde a</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (value of column.values; track value.value) {
+              <tr>
+                <th scope="row">{{ value.value }}</th>
+                <td class="count">{{ value.rows }}</td>
+                <td>
+                  <select
+                    class="choice"
+                    [attr.aria-label]="label(column.target!) + ' de ' + value.value"
+                    (change)="setValue(column.target!, value.value, $event)"
+                  >
+                    <option value="">Sin equivalencia</option>
+                    @for (option of optionsOf(column.target!); track option) {
+                      <option
+                        [value]="option"
+                        [selected]="valueChoices()[column.target!]?.[value.value] === option"
+                      >
+                        {{ option }}
+                      </option>
+                    }
+                  </select>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (column.moreValues) {
+          <p class="muted">
+            La columna tiene más valores que estos: los que no se reconozcan saldrán como error en
+            la revisión.
+          </p>
+        }
+      }
+      @if (unmatched() > 0) {
+        <p class="warning">
+          {{ unmatched() }} {{ unmatched() === 1 ? 'valor queda' : 'valores quedan' }} sin
+          equivalencia: sus filas saldrán con error en la revisión.
+        </p>
+      }
+      <div class="step-actions">
+        <button mat-button (click)="backToColumns()">Atrás</button>
+        <button mat-flat-button [disabled]="busy()" (click)="reviewFile()">Revisar</button>
+      </div>
+    }
+    @case ('review') {
+      @if (result(); as current) {
+        @if (current.errors.length === 0) {
+          <div class="state">
+            <p>
+              <strong>{{ file()?.name }}</strong> está bien: {{ current.rows }}
+              {{ current.rows === 1 ? one() : many() }} para importar.
+            </p>
+            <button
+              mat-flat-button
+              [disabled]="busy() || current.rows === 0"
+              (click)="importFile()"
+            >
+              {{ importLabel() }}
+            </button>
+          </div>
+        } @else {
+          <h2 class="section-title">
+            {{ file()?.name }} tiene {{ current.errors.length }}
+            {{ current.errors.length === 1 ? 'error' : 'errores' }}: no se importó nada
+          </h2>
+          <table class="errors">
+            <caption class="cdk-visually-hidden">
+              Errores del archivo
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Línea</th>
+                <th scope="col">Problema</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (error of current.errors.slice(0, shownErrors); track $index) {
+                <tr>
+                  <td>{{ error.line }}</td>
+                  <td>{{ error.message }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="muted">
+            La línea es la del archivo, contando el encabezado.
+            @if (current.errors.length > shownErrors) {
+              Se muestran los primeros {{ shownErrors }}: descarga la revisión para verlos todos.
+            }
+          </p>
+          <div class="step-actions">
+            @if (analysis()) {
+              <button mat-button (click)="backToColumns()">Ajustar columnas</button>
+            }
+            <button mat-stroked-button (click)="downloadReview()">
+              <mat-icon>download</mat-icon>
+              Descargar revisión
+            </button>
+          </div>
+          <p class="muted">
+            La revisión trae cada fila con su error en la primera columna: corrígela en Excel y
+            súbela de nuevo.
+          </p>
+        }
+      }
+    }
+    @case ('done') {
+      <div class="state">
+        <mat-icon aria-hidden="true">check_circle</mat-icon>
+        <p>Se importaron {{ imported() }} {{ many() }}.</p>
+        @if (doneLink(); as link) {
+          <a mat-flat-button [routerLink]="link">{{ doneLinkLabel() }}</a>
+        }
+      </div>
+    }
+  }
+</div>
