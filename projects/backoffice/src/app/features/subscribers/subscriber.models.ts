@@ -18,6 +18,11 @@ export interface Subscriber {
   status: SubscriberStatus;
   /** Asociado del gestor comunitario: solo a ellos se cobra el reconocimiento de inversiones. */
   associate: boolean;
+  /**
+   * Servicios del suscriptor sumando sus predios, con el mejor estado entre ellos. Solo en el listado: no todos
+   * los de acueducto tienen aseo o alcantarillado.
+   */
+  services?: SubscriberService[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -134,4 +139,21 @@ export interface ImportResult {
   imported: number;
   /** `line` es la línea del archivo; la 1 es el encabezado. */
   errors: { line: number; message: string }[];
+}
+
+/** Un servicio de un suscriptor en el listado: activo si se le factura en alguno de sus predios. */
+export interface SubscriberService {
+  serviceType: ServiceType;
+  status: ConnectionStatus;
+}
+
+/** Cuántos tienen cada servicio del prestador (`GET /subscribers/service-counts`). */
+export interface ServiceCount {
+  serviceType: ServiceType;
+  /** Suscriptores con al menos un predio conectado. */
+  subscribers: number;
+  /** Predios conectados, en cualquier estado. */
+  connections: number;
+  /** Acometidas activas: las que se facturan. */
+  active: number;
 }
