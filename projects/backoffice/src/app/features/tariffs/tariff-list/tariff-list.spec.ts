@@ -20,6 +20,7 @@ const charge: TariffCharge = {
   consumptionCharge: 27500,
   adjustmentPercent: -50,
   adjustment: -17750,
+  invoiceDiscountPercent: 0,
   total: 17750,
   blocks: [
     { units: 10, pricePerUnit: 1500, amount: 15000 },
@@ -111,6 +112,90 @@ describe('TariffList', () => {
     expect(text).toContain('Tarifas anteriores');
     expect(text).toContain('Nueva tarifa');
     expect(text).toContain('Simulador');
+    // Solo la programada se edita
+    const edit = [...element.querySelectorAll<HTMLAnchorElement>('a')].filter((link) =>
+      link.textContent?.includes('Editar'),
+    );
+    expect(edit).toHaveLength(1);
+    expect(edit[0].getAttribute('href')).toBe('/tarifas/next/editar?servicio=WATER');
+  });
+
+  it('muestra subsidios en pesos, qué cubre cada uno y el subsidio sobre el total', async () => {
+    await open([
+      tariff({
+        adjustments: [
+          { usage: 'RESIDENTIAL', stratum: 1, percent: null, amount: -12000, base: 'FIXED_CHARGE' },
+          {
+            usage: 'RESIDENTIAL',
+            stratum: 2,
+            percent: -20,
+            base: 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+          },
+        ],
+        invoiceDiscounts: [{ usage: 'RESIDENTIAL', stratum: 2, percent: 10 }],
+      }),
+    ]);
+    const text = textOf(element);
+
+    expect(text).toContain('Estrato 1: subsidio de $12.000 al mes · solo el cargo fijo');
+    expect(text).toContain('Estrato 2: subsidio del 20 % · cargo fijo y consumo básico');
+    expect(text).toContain('Estrato 2: 10 % sobre el total de la factura');
+    expect(text).not.toContain('por debajo del mínimo');
+  });
+
+  it('avisa de las contribuciones por debajo del mínimo del perfil regulatorio', async () => {
+    await open([
+      tariff({
+        contributionWarnings: [
+          { usage: 'RESIDENTIAL', stratum: 5, percent: 0, minimum: 50 },
+          { usage: 'COMMERCIAL', stratum: null, percent: 20, minimum: 50 },
+        ],
+      }),
+    ]);
+    const text = textOf(element);
+
+    expect(text).toContain('Contribuciones por debajo del mínimo del perfil regulatorio');
+    expect(text).toContain('Estrato 5: contribución del 0 %, el mínimo es 50 %');
+    expect(text).toContain('Comercial: contribución del 20 %, el mínimo es 50 %');
+  });
+
+  it('muestra subsidios en pesos, qué cubre cada uno y el subsidio sobre el total', async () => {
+    await open([
+      tariff({
+        adjustments: [
+          { usage: 'RESIDENTIAL', stratum: 1, percent: null, amount: -12000, base: 'FIXED_CHARGE' },
+          {
+            usage: 'RESIDENTIAL',
+            stratum: 2,
+            percent: -20,
+            base: 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+          },
+        ],
+        invoiceDiscounts: [{ usage: 'RESIDENTIAL', stratum: 2, percent: 10 }],
+      }),
+    ]);
+    const text = textOf(element);
+
+    expect(text).toContain('Estrato 1: subsidio de $12.000 al mes · solo el cargo fijo');
+    expect(text).toContain('Estrato 2: subsidio del 20 % · cargo fijo y consumo básico');
+    expect(text).toContain('Estrato 2: 10 % sobre el total de la factura');
+    expect(text).not.toContain('por debajo del mínimo');
+  });
+
+  it('avisa de las contribuciones por debajo del mínimo del perfil regulatorio', async () => {
+    await open([
+      tariff({
+        contributionWarnings: [
+          { usage: 'RESIDENTIAL', stratum: 5, percent: 0, minimum: 50 },
+          { usage: 'COMMERCIAL', stratum: null, percent: 20, minimum: 50 },
+        ],
+      }),
+    ]);
+    const text = textOf(element);
+
+    expect(text).toContain('Contribuciones por debajo del mínimo del perfil regulatorio');
+    expect(text).toContain('Estrato 5: contribución del 0 %, el mínimo es 50 %');
+    expect(text).toContain('Comercial: contribución del 20 %, el mínimo es 50 %');
   });
 
   it('invita a definir la tarifa cuando el servicio no tiene', async () => {
@@ -131,6 +216,7 @@ describe('TariffList', () => {
     expect(text).not.toContain('Nueva tarifa');
     expect(text).not.toContain('Definir la tarifa');
     expect(text).not.toContain('Eliminar');
+    expect(text).not.toContain('Editar');
   });
 
   it('abre el servicio pedido en la URL', async () => {
@@ -154,6 +240,21 @@ describe('TariffList', () => {
     expect(text).toContain('Subsidio (-50 %)');
     expect(text).toContain('Total');
     expect(text).toContain('17,750');
+    expect(text).not.toContain('de todo lo que trae');
+  });
+
+  it('el simulador avisa del subsidio sobre el total de la factura', async () => {
+    await open([tariff()]);
+
+    actions.simulate();
+    context.http
+      .expectOne(
+        `${TARIFFS_URL}/estimate?serviceType=WATER&consumption=15&usage=RESIDENTIAL&stratum=2`,
+      )
+      .flush({ ...charge, invoiceDiscountPercent: 10 });
+    await settle();
+
+    expect(textOf(element)).toContain('la factura descuenta el 10 % de todo lo que trae');
   });
 
   it('simula sin consumo ni estrato un servicio no medido de uso comercial', async () => {

@@ -8,6 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DATEPICKER } from '../../../shared/ui/datepicker';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -45,6 +46,7 @@ import {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    DATEPICKER,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './claim-form-dialog.html',

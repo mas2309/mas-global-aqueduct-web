@@ -9,11 +9,14 @@ import {
   InstallmentPlanRequest,
   Invoice,
   PaymentMethod,
+  ScheduledCharge,
+  ScheduledChargeRequest,
 } from './invoice.models';
 
 export const INVOICES_URL = '/api/v1/invoices';
 export const PLANS_URL = '/api/v1/installment-plans';
 export const GLOBAL_CHARGES_URL = '/api/v1/global-charges';
+export const SCHEDULED_CHARGES_URL = '/api/v1/scheduled-charges';
 export const BILLING_SETTINGS_URL = '/api/v1/billing-settings';
 
 @Injectable({ providedIn: 'root' })
@@ -68,6 +71,16 @@ export class InvoicesApi {
 
   createPlan(request: InstallmentPlanRequest): Observable<InstallmentPlan> {
     return this.http.post<InstallmentPlan>(PLANS_URL, request);
+  }
+
+  /** Otro cobro para la próxima factura del suscriptor. */
+  scheduleCharge(request: ScheduledChargeRequest): Observable<ScheduledCharge> {
+    return this.http.post<ScheduledCharge>(SCHEDULED_CHARGES_URL, request);
+  }
+
+  /** Quita un otro cobro programado que aún no se ha facturado. */
+  removeScheduledCharge(chargeId: string): Observable<ScheduledCharge> {
+    return this.http.post<ScheduledCharge>(`${SCHEDULED_CHARGES_URL}/${chargeId}/remove`, null);
   }
 
   cancelPlan(planId: string): Observable<InstallmentPlan> {

@@ -11,8 +11,16 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { FormArray, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormArray,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DATEPICKER } from '../../../shared/ui/datepicker';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,10 +37,25 @@ import {
   PropertyUsage,
   STRATA,
 } from '../../subscribers/subscriber.models';
-import { Tariff, TariffRequest, unitOf } from '../tariff.models';
+import {
+  SUBSIDY_BASE_LABELS,
+  SubsidyBase,
+  Tariff,
+  TariffAdjustment,
+  TariffRequest,
+  unitOf,
+} from '../tariff.models';
 import { TARIFFS_URL, TariffsApi } from '../tariffs-api';
+import { RegulatoryStatus } from '../../regulatory/regulatory-status';
 
-type AdjustmentKind = 'SUBSIDY' | 'CONTRIBUTION';
+/** Subsidio en porcentaje, subsidio en pesos al mes o contribución en porcentaje. */
+type AdjustmentKind = 'SUBSIDY' | 'SUBSIDY_AMOUNT' | 'CONTRIBUTION';
+
+/** Un porcentaje no pasa de 100; un valor en pesos no tiene ese límite. */
+function percentAtMostHundred(group: AbstractControl): ValidationErrors | null {
+  const { kind, value } = group.value as { kind: AdjustmentKind; value: number };
+  return kind !== 'SUBSIDY_AMOUNT' && value > 100 ? { percentAboveHundred: true } : null;
+}
 
 function blockGroup(fb: NonNullableFormBuilder, upTo: number | null, pricePerUnit: number) {
   return fb.group({
@@ -41,23 +64,56 @@ function blockGroup(fb: NonNullableFormBuilder, upTo: number | null, pricePerUni
   });
 }
 
+/**
+ * @param value porcentaje, o pesos al mes en un subsidio en pesos; siempre positivo en el formulario
+ * @param base  lo que cubre el subsidio; en una contribución no se usa
+ */
 function adjustmentGroup(
   fb: NonNullableFormBuilder,
   usage: PropertyUsage,
   stratum: number,
   kind: AdjustmentKind,
+  value: number,
+  base: SubsidyBase = 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
+) {
+  return fb.group(
+    {
+      usage: [usage],
+      stratum: [stratum],
+      kind: [kind],
+      value: [value, [Validators.required, Validators.min(0.01)]],
+      base: [base],
+    },
+    { validators: percentAtMostHundred },
+  );
+}
+
+function invoiceDiscountGroup(
+  fb: NonNullableFormBuilder,
+  usage: PropertyUsage,
+  stratum: number,
   percent: number,
 ) {
   return fb.group({
     usage: [usage],
     stratum: [stratum],
-    kind: [kind],
     percent: [percent, [Validators.required, Validators.min(0.01), Validators.max(100)]],
   });
 }
 
+/** Tipo y valor positivo con que el formulario muestra un ajuste guardado. */
+function kindAndValue(adjustment: TariffAdjustment): { kind: AdjustmentKind; value: number } {
+  const amount = adjustment.amount ?? null;
+  if (amount !== null) {
+    return { kind: 'SUBSIDY_AMOUNT', value: Math.abs(amount) };
+  }
+  const percent = adjustment.percent ?? 0;
+  return { kind: percent < 0 ? 'SUBSIDY' : 'CONTRIBUTION', value: Math.abs(percent) };
+}
+
 type BlockGroup = ReturnType<typeof blockGroup>;
 type AdjustmentGroup = ReturnType<typeof adjustmentGroup>;
+type InvoiceDiscountGroup = ReturnType<typeof invoiceDiscountGroup>;
 
 /** Primer día del mes siguiente: lo habitual es que una tarifa nueva empiece con el próximo periodo. */
 function firstDayOfNextMonth(): string {
@@ -69,7 +125,8 @@ function firstDayOfNextMonth(): string {
 
 /**
  * Nueva versión de la tarifa de un servicio. Parte de una copia de la vigente para que subir precios sea cambiar
- * unos números y la fecha, sin volver a escribir los rangos.
+ * unos números y la fecha, sin volver a escribir los rangos. Con `id` corrige una versión programada que aún no ha
+ * entrado en vigencia.
  */
 @Component({
   selector: 'aq-tariff-form',
@@ -82,6 +139,7 @@ function firstDayOfNextMonth(): string {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    DATEPICKER,
     MatIconModule,
   ],
   templateUrl: './tariff-form.html',
@@ -95,11 +153,21 @@ export class TariffForm {
   private readonly fb = inject(NonNullableFormBuilder);
   /** Agregar o quitar filas de un FormArray no es una señal: hay que pedir el repintado. */
   private readonly changeDetector = inject(ChangeDetectorRef);
+  /** El perfil regulatorio dice si se permite el subsidio sobre el total de la factura. */
+  protected readonly allowsInvoiceDiscounts = inject(RegulatoryStatus).allowsInvoiceDiscounts;
 
   /** Servicio de la tarifa (query param `servicio`). */
   readonly servicio = input<ServiceType>('WATER');
   /** Área de la tarifa (query param `area`); sin ella es la tarifa general. */
   readonly area = input<string>();
+  /** Versión programada a corregir (ruta `tarifas/:id/editar`); sin él se crea una versión nueva. */
+  readonly id = input<string>();
+
+  protected readonly editing = computed(() => this.id() !== undefined);
+  /** La versión que se corrige, ya cargada; `null` mientras carga o al crear. */
+  protected readonly revised = signal<Tariff | null>(null);
+  /** La versión pedida no existe o ya entró en vigencia: no hay nada que corregir. */
+  protected readonly notEditable = signal(false);
 
   protected readonly metered = computed(() => METERED_SERVICES.has(this.servicio()));
   protected readonly unit = computed(() => unitOf(this.servicio()));
@@ -112,6 +180,8 @@ export class TariffForm {
   protected readonly usages = PROPERTY_USAGES;
   protected readonly usageLabels = PROPERTY_USAGE_LABELS;
   protected readonly strata = STRATA;
+  protected readonly subsidyBases = Object.keys(SUBSIDY_BASE_LABELS) as SubsidyBase[];
+  protected readonly subsidyBaseLabels = SUBSIDY_BASE_LABELS;
 
   protected readonly form = this.fb.group({
     validFrom: [firstDayOfNextMonth(), Validators.required],
@@ -120,22 +190,37 @@ export class TariffForm {
     blocks: this.fb.array<BlockGroup>([]),
     lastPrice: [0, [Validators.required, Validators.min(0)]],
     adjustments: this.fb.array<AdjustmentGroup>([]),
+    invoiceDiscounts: this.fb.array<InvoiceDiscountGroup>([]),
   });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   private prefilled = false;
 
   constructor() {
-    // Copia la tarifa más reciente como punto de partida, una sola vez
+    // Al editar carga la versión programada; al crear copia la más reciente como punto de partida. Una sola vez
     effect(() => {
       if (!this.existing.hasValue() || this.prefilled) {
         return;
       }
-      const latest = this.existing
-        .value()
-        .find((tariff) => (tariff.serviceAreaId ?? undefined) === this.area());
+      const id = this.id();
+      const versions = this.existing.value();
       untracked(() => {
         this.prefilled = true;
+        if (id !== undefined) {
+          const tariff = versions.find((version) => version.id === id);
+          if (!tariff || tariff.inEffect || !this.isScheduled(tariff)) {
+            this.notEditable.set(true);
+            this.changeDetector.markForCheck();
+            return;
+          }
+          this.revised.set(tariff);
+          this.form.controls.validFrom.setValue(tariff.validFrom);
+          this.copy(tariff);
+          return;
+        }
+        const latest = versions.find(
+          (tariff) => (tariff.serviceAreaId ?? undefined) === this.area(),
+        );
         if (latest) {
           this.copy(latest);
         }
@@ -172,6 +257,28 @@ export class TariffForm {
     this.changeDetector.markForCheck();
   }
 
+  protected get invoiceDiscounts(): FormArray<InvoiceDiscountGroup> {
+    return this.form.controls.invoiceDiscounts;
+  }
+
+  protected addInvoiceDiscount(): void {
+    this.invoiceDiscounts.push(invoiceDiscountGroup(this.fb, 'RESIDENTIAL', 1, 10));
+    this.changeDetector.markForCheck();
+  }
+
+  protected removeInvoiceDiscount(index: number): void {
+    this.invoiceDiscounts.removeAt(index);
+    this.changeDetector.markForCheck();
+  }
+
+  /**
+   * La fila es un subsidio de un servicio medido: entonces importa qué cubre. Sin medidor solo hay cargo fijo, y la
+   * contribución siempre va sobre todo lo facturado.
+   */
+  protected choosesBase(adjustment: AdjustmentGroup): boolean {
+    return this.metered() && adjustment.controls.kind.value !== 'CONTRIBUTION';
+  }
+
   /** Desde qué consumo aplica el rango: el límite del anterior. */
   protected lowerLimit(index: number): number {
     return index === 0 ? 0 : (this.blocks.at(index - 1).controls.upTo.value ?? 0);
@@ -188,9 +295,14 @@ export class TariffForm {
       this.error.set('Los límites de los rangos deben ir de menor a mayor.');
       return;
     }
+    const revised = this.revised();
+    if (this.editing() && !revised) {
+      return;
+    }
     const request: TariffRequest = {
       serviceType: this.servicio(),
-      serviceAreaId: this.area(),
+      // Al corregir, el área es la de la versión: no cambia
+      serviceAreaId: revised ? revised.serviceAreaId : this.area(),
       validFrom: value.validFrom,
       fixedCharge: value.fixedCharge,
       blocks: this.metered()
@@ -202,31 +314,76 @@ export class TariffForm {
             { upTo: null, pricePerUnit: value.lastPrice },
           ]
         : [],
-      adjustments: value.adjustments.map((adjustment) => ({
-        usage: adjustment.usage,
-        stratum: adjustment.usage === 'RESIDENTIAL' ? adjustment.stratum : null,
-        percent: adjustment.kind === 'SUBSIDY' ? -adjustment.percent : adjustment.percent,
-      })),
+      adjustments: value.adjustments.map((adjustment) => {
+        const stratum = adjustment.usage === 'RESIDENTIAL' ? adjustment.stratum : null;
+        // Un servicio sin medidor solo tiene cargo fijo: el subsidio no puede cubrir más
+        const base = this.metered() ? adjustment.base : 'FIXED_CHARGE_AND_BASIC_CONSUMPTION';
+        switch (adjustment.kind) {
+          case 'SUBSIDY_AMOUNT':
+            return {
+              usage: adjustment.usage,
+              stratum,
+              percent: null,
+              amount: -adjustment.value,
+              base,
+            };
+          case 'SUBSIDY':
+            return { usage: adjustment.usage, stratum, percent: -adjustment.value, base };
+          case 'CONTRIBUTION':
+            return { usage: adjustment.usage, stratum, percent: adjustment.value };
+        }
+      }),
+      // Si el perfil no lo permite no se envía: el backend rechazaría la tarifa
+      invoiceDiscounts: (this.allowsInvoiceDiscounts() ? value.invoiceDiscounts : []).map(
+        (discount) => ({
+          usage: discount.usage,
+          stratum: discount.usage === 'RESIDENTIAL' ? discount.stratum : null,
+          percent: discount.percent,
+        }),
+      ),
     };
     this.saving.set(true);
     this.error.set(null);
-    this.api.create(request).subscribe({
+    const save$ = revised ? this.api.update(revised.id, request) : this.api.create(request);
+    save$.subscribe({
       next: (tariff) => {
+        const saved = tariff.inEffect
+          ? 'Tarifa guardada: ya está vigente'
+          : revised
+            ? 'Tarifa programada actualizada'
+            : 'Tarifa programada';
+        const warnings = tariff.contributionWarnings?.length ?? 0;
         this.notifier.success(
-          tariff.inEffect ? 'Tarifa guardada: ya está vigente' : 'Tarifa programada',
+          warnings > 0
+            ? `${saved}. Atención: ${warnings} contribución(es) por debajo del mínimo del perfil regulatorio.`
+            : saved,
         );
         void this.router.navigate(['/tarifas'], { queryParams: { servicio: this.servicio() } });
       },
       error: (error: unknown) => {
         this.saving.set(false);
         this.notifier.apiError(error, {
-          400: 'Revisa la tarifa: hay un uso y estrato repetido, o un valor no válido.',
+          400:
+            'Revisa la tarifa: hay un uso y estrato repetido, un valor no válido o un subsidio en ' +
+            'pesos mayor que el cargo fijo.',
           403: 'Solo el administrador del prestador puede cambiar las tarifas.',
+          404: 'La tarifa ya no existe: pudo haber sido eliminada.',
           409: 'Ya existe una tarifa de este servicio con esa fecha de vigencia.',
-          422: 'El prestador no ofrece este servicio.',
+          422: revised
+            ? 'La tarifa ya entró en vigencia y no se puede editar, o un subsidio supera el tope de su estrato.'
+            : 'El prestador no ofrece este servicio, o un subsidio supera el tope de su estrato.',
         });
       },
     });
+  }
+
+  /** Aún no empieza: su fecha es posterior a hoy (fecha local, como la del acueducto). */
+  private isScheduled(tariff: Tariff): boolean {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate(),
+    ).padStart(2, '0')}`;
+    return tariff.validFrom > today;
   }
 
   private copy(tariff: Tariff): void {
@@ -235,15 +392,22 @@ export class TariffForm {
       .filter((block) => block.upTo !== null)
       .forEach((block) => this.blocks.push(blockGroup(this.fb, block.upTo, block.pricePerUnit)));
     this.form.controls.lastPrice.setValue(tariff.blocks.at(-1)?.pricePerUnit ?? 0);
-    tariff.adjustments.forEach((adjustment) =>
+    tariff.adjustments.forEach((adjustment) => {
+      const { kind, value } = kindAndValue(adjustment);
       this.adjustments.push(
         adjustmentGroup(
           this.fb,
           adjustment.usage,
           adjustment.stratum ?? 1,
-          adjustment.percent < 0 ? 'SUBSIDY' : 'CONTRIBUTION',
-          Math.abs(adjustment.percent),
+          kind,
+          value,
+          adjustment.base ?? 'FIXED_CHARGE_AND_BASIC_CONSUMPTION',
         ),
+      );
+    });
+    (tariff.invoiceDiscounts ?? []).forEach((discount) =>
+      this.invoiceDiscounts.push(
+        invoiceDiscountGroup(this.fb, discount.usage, discount.stratum ?? 1, discount.percent),
       ),
     );
     this.changeDetector.markForCheck();

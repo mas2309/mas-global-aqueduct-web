@@ -40,3 +40,17 @@ mat-card-content {
 .percent {
   width: 100px;
 }
+
+.base {
+  width: 240px;
+}
+
+.row-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.hint,
+.warning {
+  margin: 4px 0 8px;
+}

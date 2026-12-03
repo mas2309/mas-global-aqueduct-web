@@ -1,0 +1,252 @@
+<section class="page">
+  @if (meeting.isLoading() && !meeting.hasValue()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando reunión" />
+  }
+  @if (meeting.error()) {
+    <div class="state" role="alert">
+      <p>No pudimos cargar la reunión.</p>
+      <a mat-stroked-button routerLink="/reuniones">Volver a Reuniones</a>
+    </div>
+  } @else if (meeting.hasValue()) {
+    @let item = meeting.value();
+    @let isAdmin = session.canAdministerOrganization();
+
+    <header class="page-header">
+      <div>
+        <h1>{{ item.title }}</h1>
+        <span class="muted">
+          {{ item.heldOn | date: 'longDate' }} ·
+          @if (item.fineAmount > 0) {
+            Multa por inasistencia
+            {{ item.fineAmount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+          } @else {
+            Sin multa
+          }
+        </span>
+      </div>
+      <span class="chip" [class.open]="item.status === 'OPEN'">{{
+        statusLabels[item.status]
+      }}</span>
+    </header>
+
+    @if (item.status === 'CANCELLED') {
+      <p class="error" role="status">
+        Cancelada el {{ item.cancelledAt | date: 'medium' }}: {{ item.cancellationReason }}. No
+        genera multas.
+      </p>
+    }
+
+    <div class="figures" role="list" aria-label="Cifras de la reunión">
+      <div role="listitem">
+        <strong>{{ item.attended }}</strong
+        ><span>Asistentes</span>
+      </div>
+      <div role="listitem">
+        <strong>{{ item.pendingExcuses }}</strong
+        ><span>Excusas pendientes</span>
+      </div>
+      <div role="listitem">
+        <strong>{{ item.approvedExcuses }}</strong
+        ><span>Excusas aprobadas</span>
+      </div>
+      @if (item.status === 'SETTLED') {
+        <div role="listitem">
+          <strong>{{ item.fined }}</strong
+          ><span>Multados</span>
+        </div>
+      } @else if (item.status === 'CLOSED' && absentees.hasValue()) {
+        <div role="listitem">
+          <strong>{{ absentees.value().length }}</strong
+          ><span>Sin asistencia ni excusa aprobada</span>
+        </div>
+      }
+    </div>
+
+    @if (isAdmin) {
+      <div class="actions admin-actions">
+        @switch (item.status) {
+          @case ('SCHEDULED') {
+            <button mat-flat-button [disabled]="busy()" (click)="open()">
+              <mat-icon>qr_code_scanner</mat-icon>
+              Habilitar llamado a lista
+            </button>
+          }
+          @case ('OPEN') {
+            <button mat-flat-button [disabled]="busy()" (click)="close(item)">
+              <mat-icon>lock</mat-icon>
+              Cerrar llamado a lista
+            </button>
+          }
+          @case ('CLOSED') {
+            <button
+              mat-flat-button
+              [disabled]="busy() || item.pendingExcuses > 0 || !absentees.hasValue()"
+              (click)="settle(item, absentees.hasValue() ? absentees.value().length : 0)"
+            >
+              <mat-icon>gavel</mat-icon>
+              Liquidar multas
+            </button>
+          }
+        }
+        @if (item.status === 'SCHEDULED' || item.status === 'OPEN' || item.status === 'CLOSED') {
+          <button mat-button [disabled]="busy()" (click)="cancel(item)">Cancelar reunión</button>
+        }
+      </div>
+      @if (item.status === 'CLOSED' && item.pendingExcuses > 0) {
+        <p class="muted">Aprueba o rechaza las excusas pendientes para poder liquidar.</p>
+      }
+    }
+
+    @if (item.status === 'OPEN') {
+      <mat-card appearance="outlined" class="scanner">
+        <mat-card-content>
+          <form class="scan" (ngSubmit)="scan()">
+            <mat-form-field appearance="outline" class="grow">
+              <mat-label>QR del recibo</mat-label>
+              <mat-icon matPrefix>qr_code_scanner</mat-icon>
+              <input
+                #scanInput
+                matInput
+                name="code"
+                [ngModel]="code()"
+                (ngModelChange)="code.set($event)"
+                autocomplete="off"
+              />
+              <mat-hint>Con el lector de códigos, escanea aquí el QR de cada recibo</mat-hint>
+            </mat-form-field>
+            <button mat-flat-button type="submit" [disabled]="scanning() || !code().trim()">
+              Registrar
+            </button>
+          </form>
+          <div aria-live="assertive">
+            @if (feedback(); as result) {
+              <p class="feedback" [class]="result.tone">
+                <mat-icon aria-hidden="true">{{
+                  result.tone === 'ok' ? 'check_circle' : result.tone === 'warn' ? 'info' : 'error'
+                }}</mat-icon>
+                {{ result.message }}
+              </p>
+            }
+          </div>
+          <div class="actions">
+            <button mat-stroked-button (click)="register('ATTENDANCE')">
+              <mat-icon>edit_note</mat-icon>
+              Sin recibo: registrar a mano
+            </button>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    <mat-card appearance="outlined">
+      <mat-card-header>
+        <mat-card-title>Asistentes y excusas</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (acceptsExcuses(item)) {
+          <div class="actions">
+            <button mat-stroked-button (click)="register('EXCUSE')">
+              <mat-icon>assignment_late</mat-icon>
+              Registrar excusa
+            </button>
+          </div>
+        }
+        @if (records.error()) {
+          <p class="error" role="alert">No pudimos cargar los registros.</p>
+        } @else if (records.hasValue()) {
+          @if (records.value().length === 0) {
+            <p class="muted">Aún no hay asistentes ni excusas.</p>
+          } @else {
+            <table class="records" aria-label="Asistentes y excusas">
+              <thead>
+                <tr>
+                  <th scope="col">Suscriptor</th>
+                  <th scope="col">Registro</th>
+                  <th scope="col">Cómo</th>
+                  <th scope="col">Hora</th>
+                  <th scope="col">Observación</th>
+                  @if (isAdmin && acceptsExcuses(item)) {
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (record of records.value(); track record.id) {
+                  <tr>
+                    <td>{{ formatCode(record.subscriberCode) }} · {{ record.subscriberName }}</td>
+                    <td [class.pending]="record.excuseStatus === 'PENDING'">
+                      {{ recordLabel(record) }}
+                    </td>
+                    <td>{{ methodLabels[record.method] }} · {{ channelLabels[record.channel] }}</td>
+                    <td>{{ record.registeredAt | date: 'shortTime' }}</td>
+                    <td>
+                      {{ record.notes ?? '—' }}
+                      @if (record.reviewNotes) {
+                        <span class="muted">· {{ record.reviewNotes }}</span>
+                      }
+                    </td>
+                    @if (isAdmin && acceptsExcuses(item)) {
+                      <td class="row-actions">
+                        @if (record.kind === 'EXCUSED') {
+                          @if (record.excuseStatus !== 'APPROVED') {
+                            <button mat-button (click)="review(record, true)">Aprobar</button>
+                          }
+                          @if (record.excuseStatus !== 'REJECTED') {
+                            <button mat-button (click)="review(record, false)">Rechazar</button>
+                          }
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
+      </mat-card-content>
+    </mat-card>
+
+    @if (item.status === 'CLOSED' && absentees.hasValue()) {
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>Sin asistencia ni excusa aprobada</mat-card-title>
+          <mat-card-subtitle
+            >Se multarían al liquidar; una excusa pendiente cuenta</mat-card-subtitle
+          >
+        </mat-card-header>
+        <mat-card-content>
+          <ul class="people">
+            @for (absent of absentees.value(); track absent.subscriberId) {
+              <li>{{ formatCode(absent.subscriberCode) }} · {{ absent.subscriberName }}</li>
+            } @empty {
+              <li class="muted">Todos los suscriptores activos asistieron o tienen excusa.</li>
+            }
+          </ul>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    @if (item.status === 'SETTLED' && fines.hasValue()) {
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>Multas programadas</mat-card-title>
+          <mat-card-subtitle>Van en la próxima factura de cada suscriptor</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <ul class="people">
+            @for (fine of fines.value(); track fine.subscriberId) {
+              <li>
+                <a [routerLink]="['/suscriptores', fine.subscriberId]"
+                  >{{ formatCode(fine.subscriberCode) }} · {{ fine.subscriberName }}</a
+                >
+                · {{ fine.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+              </li>
+            } @empty {
+              <li class="muted">Nadie quedó multado.</li>
+            }
+          </ul>
+        </mat-card-content>
+      </mat-card>
+    }
+  }
+</section>

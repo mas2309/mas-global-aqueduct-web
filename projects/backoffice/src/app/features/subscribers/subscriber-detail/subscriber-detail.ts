@@ -23,6 +23,7 @@ import {
 import { RequestedAction, ServiceEvent } from '../../disconnections/disconnection.models';
 import { ConnectionFees } from '../../invoices/connection-fees/connection-fees';
 import { InstallmentPlans } from '../../invoices/installment-plans/installment-plans';
+import { ScheduledCharges } from '../../invoices/scheduled-charges/scheduled-charges';
 import { Organization, SERVICE_TYPES, ServiceType } from '../../organizations/organization.models';
 import { MeterDialog, MeterDialogData } from '../meter-dialog/meter-dialog';
 import { PortalLink } from '../portal-link/portal-link';
@@ -51,6 +52,7 @@ interface ServiceRow {
     RouterLink,
     ConnectionFees,
     InstallmentPlans,
+    ScheduledCharges,
     PortalLink,
     MatCardModule,
     MatButtonModule,

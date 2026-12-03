@@ -7,6 +7,7 @@ import {
   organizationGuard,
   passwordChangedGuard,
   platformAdminGuard,
+  rollCallGuard,
 } from './core/auth/guards';
 
 /** Rutas en español: son las que ve el usuario en la barra de direcciones. */
@@ -183,6 +184,22 @@ export const routes: Routes = [
               import('./features/claims/claim-detail/claim-detail').then((m) => m.ClaimDetail),
           },
           {
+            path: 'reuniones',
+            title: 'Reuniones · MAS Acueductos',
+            canActivate: [rollCallGuard],
+            loadComponent: () =>
+              import('./features/meetings/meeting-list/meeting-list').then((m) => m.MeetingList),
+          },
+          {
+            path: 'reuniones/:id',
+            title: 'Reunión · MAS Acueductos',
+            canActivate: [rollCallGuard],
+            loadComponent: () =>
+              import('./features/meetings/meeting-detail/meeting-detail').then(
+                (m) => m.MeetingDetail,
+              ),
+          },
+          {
             path: 'cortes',
             title: 'Suspensión y corte · MAS Acueductos',
             canActivate: [organizationGuard],
@@ -225,6 +242,13 @@ export const routes: Routes = [
           {
             path: 'tarifas/nueva',
             title: 'Nueva tarifa · MAS Acueductos',
+            canActivate: [organizationAdminGuard],
+            loadComponent: () =>
+              import('./features/tariffs/tariff-form/tariff-form').then((m) => m.TariffForm),
+          },
+          {
+            path: 'tarifas/:id/editar',
+            title: 'Editar tarifa · MAS Acueductos',
             canActivate: [organizationAdminGuard],
             loadComponent: () =>
               import('./features/tariffs/tariff-form/tariff-form').then((m) => m.TariffForm),

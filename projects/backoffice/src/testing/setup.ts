@@ -4,6 +4,7 @@ import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthResponse } from '../app/core/auth/auth.models';
+import { provideIsoDates } from '../app/core/i18n/iso-date-adapter';
 import { REFRESH_TOKEN_STORAGE, SessionStore } from '../app/core/auth/session-store';
 import { authResponse, MemoryStorage } from './fixtures';
 
@@ -25,6 +26,7 @@ export function setUpPage(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([]),
+      provideIsoDates(),
       { provide: REFRESH_TOKEN_STORAGE, useValue: new MemoryStorage() },
       ...(options.providers ?? []),
     ],

@@ -25,6 +25,25 @@ export interface DeviationRule {
   historyMonths: number;
   /** La factura no se emite hasta revisar la desviación; si es `false` solo se marca. */
   reviewRequired: boolean;
+  /**
+   * m³ al mes por encima de los cuales se pregunta antes de guardar la lectura de un predio sin historia (sin promedio
+   * con qué comparar). Solo pregunta, no pide revisión. `null`: no se pregunta.
+   */
+  firstReadingCeiling?: number | null;
+}
+
+export interface ContributionFloors {
+  stratum5: number | null;
+  stratum6: number | null;
+  commercial: number | null;
+  industrial: number | null;
+}
+
+export interface ContributionFloors {
+  stratum5: number | null;
+  stratum6: number | null;
+  commercial: number | null;
+  industrial: number | null;
 }
 
 export interface RegulatoryRules {
@@ -35,6 +54,10 @@ export interface RegulatoryRules {
   minDeliveryDaysBeforeDue: number | null;
   legalInvoiceContent: boolean;
   reportsToSui: boolean;
+  /** Contribución mínima en porcentaje (Ley 632 de 2000); vacío: sin mínimo. Por debajo se avisa, no se rechaza. */
+  contributionFloors: ContributionFloors;
+  /** La tarifa puede tener subsidio sobre el total de la factura (deuda anterior incluida). */
+  invoiceDiscountsAllowed: boolean;
 }
 
 export interface Classification {

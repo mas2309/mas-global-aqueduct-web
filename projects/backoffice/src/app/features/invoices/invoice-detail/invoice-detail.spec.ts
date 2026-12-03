@@ -66,16 +66,29 @@ describe('InvoiceDetail', () => {
         installments: [
           { planId: PLAN_ID, description: 'Medidor nuevo', number: 2, count: 6, amount: 20000 },
           { planId: 'saldo', description: 'Saldo anterior', number: 1, count: 1, amount: 9000 },
+          {
+            planId: 'multa',
+            description: 'Inasistencia a reunión',
+            number: 1,
+            count: 1,
+            amount: 20000,
+            otherCharge: true,
+          },
         ],
         otherCharges: 5000,
         otherChargesDescription: 'Reconexión',
         previousDebt: 30000,
         lateFee: 2000,
-        total: 78500,
+        invoiceDiscountPercent: 10,
+        invoiceDiscount: -8250,
+        total: 94250,
         state: 'OVERDUE',
+        meterSerial: 'MED-001',
       }),
     );
     const text = textOf(element);
+
+    expect(text).toContain('MedidorMED-001');
 
     expect(text).toContain('Factura n.º 12');
     expect(text).toContain('Acueducto · Octubre 2026');
@@ -85,9 +98,14 @@ describe('InvoiceDetail', () => {
     expect(text).toContain('Medidor nuevo (cuota 2 de 6)');
     expect(text).toContain('Saldo anterior (cuota 1 de 1)');
     expect(text).toContain('Otros cobros (Reconexión)');
+    // El otro cobro que programó la oficina va solo con su concepto, sin «cuota 1 de 1»
+    expect(text).toContain('Inasistencia a reunión');
+    expect(text).not.toContain('Inasistencia a reunión (cuota');
     expect(text).toContain('Deuda anterior');
     expect(text).toContain('Recargo por no pago');
-    expect(text).toContain('$78,500');
+    expect(text).toContain('Subsidio sobre el total (10 %)');
+    expect(text).toContain('-$8,250');
+    expect(text).toContain('$94,250');
     expect(text).toContain('Vencida');
     expect(button('Pago en efectivo')).toBeDefined();
   });

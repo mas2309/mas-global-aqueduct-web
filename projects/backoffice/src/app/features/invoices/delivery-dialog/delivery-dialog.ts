@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DATEPICKER } from '../../../shared/ui/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -21,7 +22,14 @@ function today(): string {
 /** Pregunta la fecha de entrega de una factura o de las de un periodo. Devuelve la fecha ISO. */
 @Component({
   selector: 'aq-delivery-dialog',
-  imports: [FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [
+    FormsModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    DATEPICKER,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
@@ -31,10 +39,13 @@ function today(): string {
         <mat-label>Fecha de entrega</mat-label>
         <input
           matInput
-          type="date"
+          [matDatepicker]="deliveredOnPicker"
+          placeholder="dd/mm/aaaa"
           [ngModel]="deliveredOn()"
-          (ngModelChange)="deliveredOn.set($event)"
+          (ngModelChange)="deliveredOn.set($event ?? '')"
         />
+        <mat-datepicker-toggle matIconSuffix [for]="deliveredOnPicker" />
+        <mat-datepicker #deliveredOnPicker />
       </mat-form-field>
     </mat-dialog-content>
     <mat-dialog-actions align="end">

@@ -145,6 +145,7 @@ describe('PropertyDialog', () => {
 describe('MeterDialog', () => {
   let context: PageTestContext;
   const url = `${PROPERTIES_URL}/${PROPERTY_ID}/services/WATER`;
+  const initialUrl = `${url}/initial-reading`;
 
   afterEach(() => context.http.verify());
 
@@ -157,7 +158,8 @@ describe('MeterDialog', () => {
       ...data,
     });
     const fixture = TestBed.createComponent(MeterDialog);
-    await fixture.whenStable();
+    // Un servicio conectado consulta su lectura de arranque: no se espera a que responda
+    await settle();
     return fixture;
   }
 
@@ -185,9 +187,57 @@ describe('MeterDialog', () => {
     request.flush(property());
   });
 
+  it('guarda la lectura de arranque: el medidor de un acueducto con historia no parte de 0', async () => {
+    const fixture = await render();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(textOf(element)).toContain('Lectura actual del medidor');
+    type(element, 'input[formcontrolname=meterSerial]', 'MED-001');
+    type(element, 'input[formcontrolname=initialReading]', '1480.5');
+    click(element, 'button[type=submit]');
+    context.http.expectOne(url).flush(property());
+    const request = context.http.expectOne(initialUrl);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ value: 1480.5 });
+    request.flush({ value: 1480.5, editable: true });
+
+    expect(dialogRef.close).toHaveBeenCalledWith(property());
+  });
+
+  it('corrige la lectura de arranque mientras el predio no tenga lecturas', async () => {
+    const fixture = await render({ currentMeter: 'MED-001', connected: true });
+    const element: HTMLElement = fixture.nativeElement;
+    context.http.expectOne(initialUrl).flush({ value: 1500, editable: true });
+    await settle();
+
+    const input = element.querySelector<HTMLInputElement>('input[formcontrolname=initialReading]');
+    expect(input?.value).toBe('1500');
+    type(element, 'input[formcontrolname=initialReading]', '1520');
+    click(element, 'button[type=submit]');
+    context.http.expectOne(url).flush(property());
+    context.http.expectOne(initialUrl).flush({ value: 1520, editable: true });
+
+    expect(dialogRef.close).toHaveBeenCalledWith(property());
+  });
+
+  it('con lecturas ya no pide la de arranque', async () => {
+    const fixture = await render({ currentMeter: 'MED-001', connected: true });
+    const element: HTMLElement = fixture.nativeElement;
+    context.http.expectOne(initialUrl).flush({ value: 1500, editable: false });
+    await settle();
+
+    expect(element.querySelector('input[formcontrolname=initialReading]')).toBeNull();
+    expect(textOf(element)).toContain('El predio ya tiene lecturas');
+    click(element, 'button[type=submit]');
+    context.http.expectOne(url).flush(property());
+    context.http.expectNone(initialUrl);
+  });
+
   it('avisa si el medidor ya está en otro predio', async () => {
     const fixture = await render({ currentMeter: 'MED-001', connected: true });
     const element: HTMLElement = fixture.nativeElement;
+    context.http.expectOne(initialUrl).flush({ value: null, editable: true });
+    await settle();
 
     expect(textOf(element)).toContain('Cambiar medidor de acueducto');
     type(element, 'input[formcontrolname=meterSerial]', 'MED-009');

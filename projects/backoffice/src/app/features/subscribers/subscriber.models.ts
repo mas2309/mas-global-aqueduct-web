@@ -48,6 +48,17 @@ export interface PropertyService {
   connectedAt: string;
 }
 
+/**
+ * Lectura de arranque del medidor: la que marcaba al llegar a la plataforma. La primera lectura parte de ella en
+ * lugar de 0.
+ */
+export interface InitialReading {
+  /** `null` si no se cargó: la primera lectura parte de 0. */
+  value: number | null;
+  /** El predio aún no tiene lecturas del servicio: todavía se puede cambiar. */
+  editable: boolean;
+}
+
 export interface Property {
   id: string;
   subscriberId: string;

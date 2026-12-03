@@ -47,6 +47,8 @@ const RULE_LABELS: Record<string, string> = {
   minDeliveryDaysBeforeDue: 'días de entrega antes del vencimiento',
   legalInvoiceContent: 'contenido mínimo de la factura',
   reportsToSui: 'reporte al SUI',
+  contributionFloors: 'contribución mínima',
+  invoiceDiscountsAllowed: 'subsidio sobre el total de la factura',
 };
 
 /**
@@ -155,6 +157,7 @@ export class RegulatoryProfilePage {
         percentBelow: [65, [Validators.required, Validators.min(0.01), Validators.max(1000)]],
         historyMonths: [6, [Validators.required, Validators.min(1), Validators.max(24)]],
         reviewRequired: [false],
+        firstReadingCeiling: this.fb.control<number | null>(50, [Validators.min(0.001)]),
       }),
       minDeliveryDaysBeforeDue: this.fb.control<number | null>(null, [
         Validators.min(1),
@@ -162,6 +165,13 @@ export class RegulatoryProfilePage {
       ]),
       legalInvoiceContent: [false],
       reportsToSui: [false],
+      contributionFloors: this.fb.group({
+        stratum5: this.cap(),
+        stratum6: this.cap(),
+        commercial: this.cap(),
+        industrial: this.cap(),
+      }),
+      invoiceDiscountsAllowed: [true],
     }),
   });
 
@@ -250,10 +260,20 @@ export class RegulatoryProfilePage {
         s5: rules.subsidyCaps['5'] ?? null,
         s6: rules.subsidyCaps['6'] ?? null,
       },
-      deviation: rules.deviation,
+      deviation: {
+        ...rules.deviation,
+        firstReadingCeiling: rules.deviation.firstReadingCeiling ?? null,
+      },
       minDeliveryDaysBeforeDue: rules.minDeliveryDaysBeforeDue,
       legalInvoiceContent: rules.legalInvoiceContent,
       reportsToSui: rules.reportsToSui,
+      contributionFloors: rules.contributionFloors ?? {
+        stratum5: null,
+        stratum6: null,
+        commercial: null,
+        industrial: null,
+      },
+      invoiceDiscountsAllowed: rules.invoiceDiscountsAllowed ?? true,
     });
   }
 

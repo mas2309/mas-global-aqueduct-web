@@ -108,6 +108,21 @@ input {
   margin: 0;
 }
 
+.row-note {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: var(--mat-sys-body-small);
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
 .bill {
   margin-left: auto;
   font-weight: 500;

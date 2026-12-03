@@ -16,7 +16,7 @@
 </div>
 
 <div class="previous">
-  @if (editable() && needsInitial()) {
+  @if (canEdit() && needsInitial()) {
     <label>
       <span class="label">{{
         meterReplaced() ? 'Inicial medidor nuevo' : 'Lectura anterior'
@@ -39,7 +39,7 @@
 </div>
 
 <div class="current">
-  @if (editable()) {
+  @if (canEdit()) {
     <label>
       <span class="label">Actual</span>
       <input
@@ -98,7 +98,7 @@
   }
 </div>
 
-@if (editable()) {
+@if (canEdit()) {
   <div class="buttons">
     <button
       mat-icon-button
@@ -137,6 +137,22 @@
       Guardar
     </button>
   </div>
+}
+
+@if (editable() && paid()) {
+  <p class="muted row-note">
+    <mat-icon aria-hidden="true">lock</mat-icon>
+    @if (isAdmin()) {
+      Factura pagada: para corregir la lectura, primero reversa el pago en
+      @if (invoice(); as bill) {
+        <a [routerLink]="['/facturas', bill.id]">su factura</a>.
+      } @else {
+        su factura.
+      }
+    } @else {
+      Factura pagada: solo el administrador puede corregir esta lectura.
+    }
+  </p>
 }
 
 @if (error(); as message) {

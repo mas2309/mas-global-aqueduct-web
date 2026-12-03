@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DATEPICKER } from '../../../shared/ui/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -25,6 +26,7 @@ import {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    DATEPICKER,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -41,7 +43,14 @@ import {
         </mat-form-field>
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Fecha</mat-label>
-          <input matInput type="date" formControlName="notifiedOn" />
+          <input
+            matInput
+            [matDatepicker]="notifiedOnPicker"
+            formControlName="notifiedOn"
+            placeholder="dd/mm/aaaa"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="notifiedOnPicker" />
+          <mat-datepicker #notifiedOnPicker />
           <mat-hint>Vacía: hoy</mat-hint>
         </mat-form-field>
         <div aria-live="assertive">
