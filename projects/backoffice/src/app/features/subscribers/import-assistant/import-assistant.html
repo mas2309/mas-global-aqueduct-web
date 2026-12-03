@@ -101,11 +101,12 @@
               predio.
             </p>
             @for (target of fillable(); track target) {
-              <label class="fixed-field">
-                <span>{{ label(target) }}</span>
+              <div class="fixed-field">
+                <label [for]="'fixed-' + target">{{ label(target) }}</label>
                 @if (optionsOf(target).length > 0) {
                   <select
                     class="choice"
+                    [id]="'fixed-' + target"
                     [attr.aria-label]="label(target) + ' para todas las filas'"
                     (change)="setFixed(target, $event)"
                   >
@@ -120,6 +121,7 @@
                   <input
                     class="choice"
                     type="text"
+                    [id]="'fixed-' + target"
                     maxlength="200"
                     [attr.aria-label]="label(target) + ' para todas las filas'"
                     placeholder="Mismo valor para todas las filas"
@@ -127,7 +129,7 @@
                     (input)="setFixed(target, $event)"
                   />
                 }
-              </label>
+              </div>
             }
           </div>
         }
