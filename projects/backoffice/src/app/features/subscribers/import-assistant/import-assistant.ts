@@ -73,14 +73,32 @@ export class ImportAssistant {
   protected readonly columnChoices = signal<Record<string, string>>({});
   /** Columna de la carga → (valor del archivo → opción). */
   protected readonly valueChoices = signal<Record<string, Record<string, string>>>({});
+  /** Columna de la carga que el archivo no trae → el mismo valor para todas las filas. */
+  protected readonly fixedValues = signal<Record<string, string>>({});
   protected readonly result = signal<ImportResult | null>(null);
   protected readonly imported = signal<number | null>(null);
 
   private readonly base = computed(() => `/api/v1/imports/${this.kind()}`);
 
-  /** Grupos obligatorios sin ninguna columna asignada, listos para mostrar. */
+  /**
+   * Columnas obligatorias que ninguna columna del archivo trae y que se pueden llenar con un mismo valor (p. ej. la
+   * dirección). Un grupo con varias columnas, como el medidor o el predio, identifica cada fila: no tiene valor fijo.
+   */
+  protected readonly fillable = computed(() => {
+    const assigned = new Set(Object.values(this.columnChoices()));
+    return (this.catalog()?.requiredGroups ?? [])
+      .filter((group) => group.length === 1 && !assigned.has(group[0]))
+      .map((group) => group[0]);
+  });
+
+  /** Grupos obligatorios sin ninguna columna asignada ni valor fijo, listos para mostrar. */
   protected readonly missing = computed(() => {
     const assigned = new Set(Object.values(this.columnChoices()));
+    for (const target of this.fillable()) {
+      if (this.fixedValues()[target]?.trim()) {
+        assigned.add(target);
+      }
+    }
     return (this.catalog()?.requiredGroups ?? [])
       .filter((group) => !group.some((name) => assigned.has(name)))
       .map((group) => group.map(columnLabel).join(' o '));
@@ -116,6 +134,7 @@ export class ImportAssistant {
     this.imported.set(null);
     this.questions.set([]);
     this.assisted.set(false);
+    this.fixedValues.set({});
     if (chosen) {
       this.start(chosen);
     }
@@ -132,6 +151,11 @@ export class ImportAssistant {
       next[name] = target;
       return next;
     });
+  }
+
+  protected setFixed(target: string, event: Event): void {
+    const value = (event.target as HTMLInputElement | HTMLSelectElement).value;
+    this.fixedValues.update((fixed) => ({ ...fixed, [target]: value }));
   }
 
   protected setValue(target: string, value: string, event: Event): void {
@@ -229,6 +253,7 @@ export class ImportAssistant {
       columns[column.name] = analysis.proposal.columns[column.name] ?? column.target ?? '';
     }
     this.columnChoices.set(columns);
+    this.fixedValues.update((fixed) => ({ ...analysis.proposal.fixed, ...fixed }));
     this.valueChoices.set(this.mergeValues(analysis));
     if (analysis.ready && analysis.columns.every(isTemplateColumn)) {
       this.reviewFile();
@@ -262,7 +287,14 @@ export class ImportAssistant {
         values[target] = Object.fromEntries(chosen);
       }
     }
-    return { columns: this.columnChoices(), values };
+    // Solo los valores fijos de columnas que el archivo no trae: si luego se asignó una, manda la del archivo
+    const fillable = new Set(this.fillable());
+    const fixed = Object.fromEntries(
+      Object.entries(this.fixedValues())
+        .map(([target, value]) => [target, value.trim()])
+        .filter(([target, value]) => fillable.has(target) && value !== ''),
+    );
+    return { columns: this.columnChoices(), values, fixed };
   }
 
   private send(validateOnly: boolean): void {

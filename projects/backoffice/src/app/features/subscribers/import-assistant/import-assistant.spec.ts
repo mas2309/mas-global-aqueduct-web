@@ -138,6 +138,7 @@ describe('ImportAssistant', () => {
     expect(await mappingOf(review)).toEqual({
       columns: { nombre: 'nombre', direccion: 'direccion' },
       values: {},
+      fixed: {},
     });
     review.flush({ rows: 3, imported: 0, errors: [] } satisfies ImportResult);
     await settle();
@@ -258,6 +259,83 @@ describe('ImportAssistant', () => {
     button('Ajustar columnas')?.click();
     await settle();
     expect(textOf(element)).toContain('¿Qué es cada columna');
+  });
+
+  it('un dato que el archivo no trae se llena con el mismo valor para todas las filas', async () => {
+    await start(analysis([column('suscriptor', 'nombre'), column('zona_ruta', 'sector')], false));
+    context.http.expectOne(`${BASE}/assist`).flush({
+      analysis: analysis([column('suscriptor', 'nombre'), column('zona_ruta', 'sector')], false),
+      assisted: false,
+      questions: [],
+    });
+    await settle();
+
+    expect(textOf(element)).toContain('Datos que el archivo no trae');
+    expect(textOf(element)).toContain('Falta asignar: Dirección.');
+    const address = element.querySelector<HTMLInputElement>(
+      'input[aria-label="Dirección para todas las filas"]',
+    )!;
+    address.value = '  Vereda El Llano ';
+    address.dispatchEvent(new Event('input'));
+    await settle();
+    expect(textOf(element)).not.toContain('Falta asignar');
+
+    button('Continuar')?.click();
+    const analyze = context.http.expectOne(`${BASE}/analyze`);
+    expect((await mappingOf(analyze)).fixed).toEqual({ direccion: 'Vereda El Llano' });
+    analyze.flush({
+      ...analysis([column('suscriptor', 'nombre'), column('zona_ruta', 'sector')], true),
+      proposal: {
+        columns: { suscriptor: 'nombre', zona_ruta: 'sector' },
+        values: {},
+        fixed: { direccion: 'Vereda El Llano' },
+      },
+    });
+    await settle();
+    const review = upload(true);
+    expect((await mappingOf(review)).fixed).toEqual({ direccion: 'Vereda El Llano' });
+    review.flush({ rows: 3, imported: 0, errors: [] });
+    await settle();
+    expect(textOf(element)).toContain('3 suscriptores para importar');
+
+    button('Importar')?.click();
+    const save = upload(false);
+    expect((await mappingOf(save)).fixed).toEqual({ direccion: 'Vereda El Llano' });
+    save.flush({ rows: 3, imported: 3, errors: [] });
+    await settle();
+    expect(textOf(element)).toContain('Se importaron 3 suscriptores');
+  });
+
+  it('si una columna del archivo trae el dato, el valor fijo ya no se envía', async () => {
+    await start(
+      analysis([column('suscriptor', 'nombre'), column('zona_ruta', 'sector')], false, {}),
+    );
+    context.http.expectOne(`${BASE}/assist`).flush({
+      analysis: analysis([column('suscriptor', 'nombre'), column('zona_ruta', 'sector')], false),
+      assisted: false,
+      questions: [],
+    });
+    await settle();
+    const address = element.querySelector<HTMLInputElement>(
+      'input[aria-label="Dirección para todas las filas"]',
+    )!;
+    address.value = 'Vereda El Llano';
+    address.dispatchEvent(new Event('input'));
+    pick('Dato de la columna zona_ruta', 'direccion');
+    await settle();
+
+    expect(element.querySelector('input[aria-label="Dirección para todas las filas"]')).toBeNull();
+    button('Continuar')?.click();
+    const analyze = context.http.expectOne(`${BASE}/analyze`);
+    const mapping = await mappingOf(analyze);
+    expect(mapping.fixed).toEqual({});
+    expect(mapping.columns['zona_ruta']).toBe('direccion');
+    analyze.flush(
+      analysis([column('suscriptor', 'nombre'), column('zona_ruta', 'direccion')], true),
+    );
+    await settle();
+    upload(true).flush({ rows: 3, imported: 0, errors: [] });
+    await settle();
   });
 
   it('sin columnas con opciones pasa de las columnas a la revisión', async () => {

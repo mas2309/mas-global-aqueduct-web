@@ -13,10 +13,12 @@ export interface ImportColumns {
  * Cómo leer un archivo que no viene en la plantilla. Se envía como la parte `mapping` al importar.
  * `columns`: columna del archivo → columna de la carga ('' = no cargarla).
  * `values`: columna de la carga → (valor del archivo → opción).
+ * `fixed`: columna de la carga que el archivo no trae → el mismo valor para todas las filas.
  */
 export interface ImportMapping {
   columns: Record<string, string>;
   values: Record<string, Record<string, string>>;
+  fixed?: Record<string, string>;
 }
 
 export interface ValueAnalysis {
@@ -80,6 +82,7 @@ const COLUMN_LABELS: Record<string, string> = {
   financiacion_cuotas: 'Cuotas de la financiación',
   predio: 'Predio',
   periodo: 'Periodo',
+  ano: 'Año',
   consumo: 'Consumo',
 };
 

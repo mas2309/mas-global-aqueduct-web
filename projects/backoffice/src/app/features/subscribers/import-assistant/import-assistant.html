@@ -92,6 +92,45 @@
             }
           </tbody>
         </table>
+        @if (fillable().length > 0) {
+          <div class="fixed">
+            <h3 class="column-title">Datos que el archivo no trae</h3>
+            <p class="muted">
+              Si ninguna columna los tiene, escribe el mismo valor para todas las filas (por
+              ejemplo, el nombre de la vereda como dirección). Después se puede corregir en cada
+              predio.
+            </p>
+            @for (target of fillable(); track target) {
+              <label class="fixed-field">
+                <span>{{ label(target) }}</span>
+                @if (optionsOf(target).length > 0) {
+                  <select
+                    class="choice"
+                    [attr.aria-label]="label(target) + ' para todas las filas'"
+                    (change)="setFixed(target, $event)"
+                  >
+                    <option value="">Elegir</option>
+                    @for (option of optionsOf(target); track option) {
+                      <option [value]="option" [selected]="fixedValues()[target] === option">
+                        {{ option }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    class="choice"
+                    type="text"
+                    maxlength="200"
+                    [attr.aria-label]="label(target) + ' para todas las filas'"
+                    placeholder="Mismo valor para todas las filas"
+                    [value]="fixedValues()[target] ?? ''"
+                    (input)="setFixed(target, $event)"
+                  />
+                }
+              </label>
+            }
+          </div>
+        }
         @if (missing().length > 0) {
           <p class="warning">Falta asignar: {{ missing().join('; ') }}.</p>
         }
