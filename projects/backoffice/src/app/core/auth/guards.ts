@@ -26,8 +26,8 @@ export const passwordChangedGuard: CanActivateFn = () =>
 export const COLLECTION_ROUTE = '/recaudo';
 
 /**
- * Las pantallas operativas requieren un prestador seleccionado. El recaudador solo trabaja en Recaudo: cualquier
- * otra pantalla lo lleva allá.
+ * Las pantallas operativas requieren un prestador seleccionado. El recaudador solo trabaja en Recaudo (y en
+ * Reuniones, que tienen su propio guard): cualquier otra pantalla lo lleva allá.
  */
 export const organizationGuard: CanActivateFn = () => {
   const store = inject(SessionStore);
@@ -48,6 +48,17 @@ export const collectGuard: CanActivateFn = () => {
     );
   }
   return store.canCollect() || inject(Router).parseUrl('/inicio');
+};
+
+/** Reuniones y llamado a lista: el administrador y el punto de recaudo del prestador seleccionado. */
+export const rollCallGuard: CanActivateFn = () => {
+  const store = inject(SessionStore);
+  if (store.organization() === null) {
+    return inject(Router).parseUrl(
+      store.isPlatformAdmin() ? '/prestadores' : '/seleccionar-prestador',
+    );
+  }
+  return store.canTakeRollCall() || inject(Router).parseUrl('/inicio');
 };
 
 /** Administrar los usuarios del prestador actual: su administrador o el de plataforma operando en él. */

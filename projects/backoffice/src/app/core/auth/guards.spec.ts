@@ -15,6 +15,7 @@ import {
   organizationGuard,
   passwordChangedGuard,
   platformAdminGuard,
+  rollCallGuard,
 } from './guards';
 import { REFRESH_TOKEN_STORAGE, SessionStore } from './session-store';
 
@@ -73,6 +74,19 @@ describe('guards', () => {
     expect(run(organizationAdminGuard)).toBe('/inicio');
     store.start(authResponse({ organization: access({ role: 'ORG_ADMIN' }) }));
     expect(run(organizationAdminGuard)).toBe(true);
+  });
+
+  it('rollCallGuard deja entrar a Reuniones solo al administrador y al punto de recaudo', () => {
+    store.start(authResponse({ organization: null }));
+    expect(run(rollCallGuard)).toBe('/seleccionar-prestador');
+    store.start(authResponse({ organization: access({ role: 'ORG_ADMIN' }) }));
+    expect(run(rollCallGuard)).toBe(true);
+    store.start(authResponse({ organization: access({ role: 'COLLECTOR' }) }));
+    expect(run(rollCallGuard)).toBe(true);
+    for (const role of ['OPERATOR', 'TECHNICIAN', 'VIEWER'] as const) {
+      store.start(authResponse({ organization: access({ role }) }));
+      expect(run(rollCallGuard)).toBe('/inicio');
+    }
   });
 
   it('el recaudador solo trabaja en Recaudo', () => {
