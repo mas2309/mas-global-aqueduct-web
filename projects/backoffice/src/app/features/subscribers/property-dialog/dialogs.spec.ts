@@ -121,6 +121,25 @@ describe('PropertyDialog', () => {
     expect(textOf(element)).toContain('Tu rol solo permite consultar');
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
+
+  it('envía el código anterior y avisa si ya es de otro predio', async () => {
+    const fixture = await render({
+      subscriberId: SUBSCRIBER_ID,
+      property: property({ legacyCode: 'U-0457' }),
+    });
+    const element: HTMLElement = fixture.nativeElement;
+    const input = element.querySelector<HTMLInputElement>('input[formcontrolname=legacyCode]');
+    expect(input?.value).toBe('U-0457');
+
+    type(element, 'input[formcontrolname=legacyCode]', ' U-0458 ');
+    click(element, 'button[type=submit]');
+    const request = context.http.expectOne(`${PROPERTIES_URL}/${PROPERTY_ID}`);
+    expect(request.request.body.legacyCode).toBe('U-0458');
+    request.flush({ status: 409 }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(textOf(element)).toContain('Ese código anterior ya es de otro predio');
+  });
 });
 
 describe('MeterDialog', () => {

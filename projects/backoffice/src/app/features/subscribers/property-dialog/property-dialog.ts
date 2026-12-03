@@ -62,6 +62,7 @@ export class PropertyDialog {
     municipalityCode: [this.data.property?.municipalityCode ?? '', Validators.pattern(/^\d{5}$/)],
     settlementCode: [this.data.property?.settlementCode ?? '', Validators.pattern(/^\d{3}$/)],
     serviceAreaId: [this.data.property?.serviceAreaId ?? ''],
+    legacyCode: [this.data.property?.legacyCode ?? '', Validators.maxLength(40)],
   });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -90,6 +91,7 @@ export class PropertyDialog {
       municipalityCode: value.municipalityCode.trim() || undefined,
       settlementCode: value.settlementCode.trim() || undefined,
       serviceAreaId: value.serviceAreaId || undefined,
+      legacyCode: value.legacyCode.trim() || undefined,
     };
     this.saving.set(true);
     this.error.set(null);
@@ -105,6 +107,7 @@ export class PropertyDialog {
           this.error.set(
             problemMessage(problem, {
               403: 'Tu rol solo permite consultar.',
+              409: 'Ese código anterior ya es de otro predio.',
               422: 'No se pueden agregar predios a un suscriptor inactivo.',
             }),
           );

@@ -85,6 +85,9 @@
                 · Estrato {{ property.stratum }}
               }
               · NUIU {{ property.code }}
+              @if (property.legacyCode) {
+                · Código anterior {{ property.legacyCode }}
+              }
               @if (property.municipalityCode) {
                 · Municipio {{ property.municipalityCode }}
               }
