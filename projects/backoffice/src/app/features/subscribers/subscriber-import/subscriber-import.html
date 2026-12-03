@@ -12,7 +12,8 @@
     <mat-card-content>
       <p>
         Carga de una vez los suscriptores desde un archivo CSV o Excel. Cada fila crea el suscriptor
-        con su predio y su servicio.
+        con su predio y sus servicios: en <strong>servicio</strong> pueden ir varios separados por
+        coma, por ejemplo «acueducto, aseo».
       </p>
       <ul class="notes">
         <li>
@@ -61,6 +62,8 @@
       </aq-import-assistant>
     </mat-card-content>
   </mat-card>
+
+  <aq-service-import />
 
   <aq-history-import />
 </section>

@@ -26,6 +26,7 @@ export const SHOWN_ERRORS = 100;
 const REVIEW_FILES: Record<ImportKind, string> = {
   subscribers: 'revision-suscriptores.csv',
   'consumption-history': 'revision-historial-consumos.csv',
+  services: 'revision-servicios.csv',
 };
 
 /**
@@ -123,6 +124,16 @@ export class ImportAssistant {
 
   protected optionsOf(target: string): string[] {
     return this.catalog()?.columns.find((column) => column.name === target)?.options ?? [];
+  }
+
+  /**
+   * Las opciones para un valor del archivo. Una columna que admite varias opciones por celda («acueducto, aseo»)
+   * propone la lista: se agrega para que se vea y se pueda conservar.
+   */
+  protected valueOptionsOf(target: string, value: string): string[] {
+    const options = this.optionsOf(target);
+    const chosen = this.valueChoices()[target]?.[value];
+    return chosen && !options.includes(chosen) ? [chosen, ...options] : options;
   }
 
   protected chooseFile(event: Event): void {

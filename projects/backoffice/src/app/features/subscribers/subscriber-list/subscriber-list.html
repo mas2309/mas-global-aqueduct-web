@@ -50,6 +50,21 @@
     </button>
   </form>
 
+  @if (serviceCounts.hasValue() && serviceCounts.value().length > 1) {
+    <mat-chip-listbox
+      class="services-filter"
+      aria-label="Filtrar por servicio"
+      [value]="service()"
+      (change)="filterByService($event)"
+    >
+      @for (count of serviceCounts.value(); track count.serviceType) {
+        <mat-chip-option [value]="count.serviceType" [title]="countTitle(count)">
+          {{ countLabel(count) }}
+        </mat-chip-option>
+      }
+    </mat-chip-listbox>
+  }
+
   @if (subscribers.isLoading()) {
     <mat-progress-bar mode="indeterminate" aria-label="Cargando suscriptores" />
   }
@@ -63,8 +78,8 @@
     @if (subscribers.value().totalItems === 0) {
       <div class="state">
         <mat-icon aria-hidden="true">groups</mat-icon>
-        @if (query()) {
-          <p>Ningún suscriptor coincide con «{{ query() }}».</p>
+        @if (query() || service()) {
+          <p>{{ noMatches() }}</p>
           <button mat-stroked-button (click)="clear()">Ver todos</button>
         } @else {
           <p>Aún no hay suscriptores registrados.</p>
@@ -102,6 +117,22 @@
           <ng-container matColumnDef="phone">
             <th mat-header-cell *matHeaderCellDef>Teléfono</th>
             <td mat-cell *matCellDef="let subscriber">{{ subscriber.phone ?? '—' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="services">
+            <th mat-header-cell *matHeaderCellDef>Servicios</th>
+            <td mat-cell *matCellDef="let subscriber">
+              @for (service of servicesOf(subscriber); track service.label) {
+                <span class="service" [class.not-billed]="service.note">
+                  {{ service.label }}
+                  @if (service.note) {
+                    <small>({{ service.note }})</small>
+                  }
+                </span>
+              } @empty {
+                <span class="none">Sin servicios</span>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="status">
