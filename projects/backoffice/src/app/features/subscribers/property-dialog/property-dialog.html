@@ -50,6 +50,12 @@
       </mat-form-field>
     }
 
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Código anterior (opcional)</mat-label>
+      <input matInput formControlName="legacyCode" maxlength="40" />
+      <mat-hint>Número de usuario o de cuenta en el sistema que usaban antes</mat-hint>
+    </mat-form-field>
+
     <h3>Datos catastrales (opcionales)</h3>
     @if (data.property) {
       <p class="muted">NUIU del predio: {{ data.property.code }}</p>

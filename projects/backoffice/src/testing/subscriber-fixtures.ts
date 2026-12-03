@@ -34,6 +34,7 @@ export function property(overrides: Partial<Property> = {}): Property {
     municipalityCode: null,
     settlementCode: null,
     serviceAreaId: null,
+    legacyCode: null,
     services: [],
     createdAt: '2026-10-01T00:00:00Z',
     updatedAt: '2026-10-01T00:00:00Z',
