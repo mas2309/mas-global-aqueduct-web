@@ -1,0 +1,48 @@
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>Servicios por predio</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p>
+      No todos los suscriptores tienen todos los servicios: puede que de 2.000 con acueducto solo
+      1.500 tengan aseo. Sube aquí qué servicios tiene cada predio ya cargado; desde ese momento se
+      le facturan. En la lista de suscriptores puedes filtrar y contar por servicio.
+    </p>
+    <ul class="notes">
+      <li>Importa primero los suscriptores: los servicios se agregan a sus predios.</li>
+      <li>
+        Identifica el predio con <strong>medidor</strong>, <strong>codigo_anterior</strong>, el
+        código de <strong>predio</strong> o, si el suscriptor tiene un solo predio, su código de
+        <strong>suscriptor</strong>.
+      </li>
+      <li>
+        <strong>servicio</strong> puede traer varios separados por coma: «alcantarillado, aseo». El
+        servicio debe estar habilitado para el prestador.
+      </li>
+      <li>
+        Lo que el predio ya tiene se deja igual (con su medidor). Esta carga no retira servicios:
+        eso se hace en el detalle del suscriptor.
+      </li>
+      <li>
+        En la carga de suscriptores también puedes poner varios servicios por fila, por ejemplo
+        «acueducto, aseo».
+      </li>
+    </ul>
+    <aq-import-assistant
+      kind="services"
+      one="predio"
+      many="predios"
+      importLabel="Cargar servicios"
+      fileLabel="Archivo de servicios por predio (CSV o Excel)"
+      unreadable="No pudimos leer el archivo. Debe ser un CSV o un Excel con «servicio» y «medidor», «codigo_anterior», «predio» o «suscriptor», de máximo 5.000 filas."
+      forbidden="Solo el administrador del prestador carga servicios."
+      doneLink="/suscriptores"
+      doneLinkLabel="Ver suscriptores"
+    >
+      <button mat-button (click)="downloadTemplate()">
+        <mat-icon>download</mat-icon>
+        Descargar plantilla
+      </button>
+    </aq-import-assistant>
+  </mat-card-content>
+</mat-card>

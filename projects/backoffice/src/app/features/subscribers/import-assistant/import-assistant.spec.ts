@@ -35,6 +35,7 @@ const CATALOG: ImportColumns = {
     { name: 'nombre', options: [] },
     { name: 'direccion', options: [] },
     { name: 'uso', options: ['residencial', 'comercial', 'industrial', 'oficial', 'especial'] },
+    { name: 'servicio', options: ['acueducto', 'aseo'] },
   ],
   requiredGroups: [['nombre'], ['direccion']],
 };
@@ -130,6 +131,39 @@ describe('ImportAssistant', () => {
     analyze.flush(first);
     await settle();
   }
+
+  it('una celda con varios servicios se propone como la lista y se conserva', async () => {
+    const servicios = column('servicios', 'servicio', {
+      header: 'Servicios',
+      values: [
+        { value: 'Agua y aseo', rows: 2, suggestion: 'acueducto, aseo' },
+        { value: 'Agua', rows: 1, suggestion: 'acueducto' },
+      ],
+    });
+    const columns = [column('nombre', 'nombre'), column('direccion', 'direccion'), servicios];
+    await start(analysis(columns, false));
+    context.http
+      .expectOne(`${BASE}/assist`)
+      .flush({ analysis: analysis(columns, false), assisted: false, questions: [] });
+    await settle();
+    button('Continuar')?.click();
+    context.http.expectOne(`${BASE}/analyze`).flush(analysis(columns, false));
+    await settle();
+
+    const both = select('Servicio de Agua y aseo');
+    expect(both.value).toBe('acueducto, aseo');
+    expect([...both.options].map((option) => option.value)).toEqual([
+      '',
+      'acueducto, aseo',
+      'acueducto',
+      'aseo',
+    ]);
+    expect(select('Servicio de Agua').options).toHaveLength(3);
+    button('Revisar')?.click();
+    expect((await mappingOf(upload(true))).values).toEqual({
+      servicio: { 'Agua y aseo': 'acueducto, aseo', Agua: 'acueducto' },
+    });
+  });
 
   it('un archivo como la plantilla va directo a la revisión, sin asistente, y se importa', async () => {
     await start(analysis([column('nombre', 'nombre'), column('direccion', 'direccion')], true));

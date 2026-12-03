@@ -1,5 +1,5 @@
-/** Las dos cargas iniciales, como aparecen en la URL de la API. */
-export type ImportKind = 'subscribers' | 'consumption-history';
+/** Las cargas desde archivo, como aparecen en la URL de la API. */
+export type ImportKind = 'subscribers' | 'consumption-history' | 'services';
 
 /** Las columnas que entiende una carga (`GET /imports/{kind}/columns`). */
 export interface ImportColumns {
@@ -81,6 +81,7 @@ const COLUMN_LABELS: Record<string, string> = {
   financiacion_saldo: 'Saldo de la financiación',
   financiacion_cuotas: 'Cuotas de la financiación',
   predio: 'Predio',
+  suscriptor: 'Código de suscriptor',
   periodo: 'Periodo',
   ano: 'Año',
   consumo: 'Consumo',

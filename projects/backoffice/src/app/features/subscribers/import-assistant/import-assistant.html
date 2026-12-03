@@ -183,7 +183,7 @@
                     (change)="setValue(column.target!, value.value, $event)"
                   >
                     <option value="">Sin equivalencia</option>
-                    @for (option of optionsOf(column.target!); track option) {
+                    @for (option of valueOptionsOf(column.target!, value.value); track option) {
                       <option
                         [value]="option"
                         [selected]="valueChoices()[column.target!]?.[value.value] === option"

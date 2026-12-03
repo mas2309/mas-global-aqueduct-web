@@ -8,6 +8,7 @@ import { Notifier } from '../../../core/ui/notifier';
 import { saveFile } from '../../../shared/ui/save-file';
 import { HistoryImport } from '../history-import/history-import';
 import { ImportAssistant } from '../import-assistant/import-assistant';
+import { ServiceImport } from '../service-import/service-import';
 
 export const IMPORT_URL = '/api/v1/imports/subscribers';
 
@@ -24,6 +25,7 @@ export const IMPORT_URL = '/api/v1/imports/subscribers';
     MatIconModule,
     HistoryImport,
     ImportAssistant,
+    ServiceImport,
   ],
   templateUrl: './subscriber-import.html',
   styleUrl: './subscriber-import.scss',
