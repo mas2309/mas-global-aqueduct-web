@@ -60,9 +60,12 @@ export class Shell {
 
   protected readonly navigation = computed<NavItem[]>(() => {
     const items: NavItem[] = [];
-    // El punto de recaudo solo cobra
+    // El punto de recaudo cobra y toma el llamado a lista de las reuniones
     if (this.session.isCollector()) {
-      return [{ path: '/recaudo', label: 'Recaudo', icon: 'point_of_sale' }];
+      return [
+        { path: '/recaudo', label: 'Recaudo', icon: 'point_of_sale' },
+        { path: '/reuniones', label: 'Reuniones', icon: 'how_to_reg' },
+      ];
     }
     if (this.session.organization()) {
       items.push({ path: '/inicio', label: 'Inicio', icon: 'home' });
@@ -75,6 +78,9 @@ export class Shell {
       items.push({ path: '/financiaciones', label: 'Financiaciones', icon: 'event_repeat' });
       items.push({ path: '/tarifas', label: 'Tarifas', icon: 'payments' });
       items.push({ path: '/pqr', label: 'PQR', icon: 'forum' });
+      if (this.session.canTakeRollCall()) {
+        items.push({ path: '/reuniones', label: 'Reuniones', icon: 'how_to_reg' });
+      }
       items.push({ path: '/cortes', label: 'Suspensión y corte', icon: 'content_cut' });
       if (this.regulatory.reportsToSui()) {
         items.push({ path: '/sui', label: 'Archivos SUI', icon: 'upload_file' });

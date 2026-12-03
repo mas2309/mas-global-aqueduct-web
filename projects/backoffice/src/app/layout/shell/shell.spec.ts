@@ -56,6 +56,19 @@ describe('Shell', () => {
     expect(text).toContain('Tarifas');
     expect(text).not.toContain('Prestadores');
     expect(text).not.toContain('Usuarios');
+    // El operador no toma el llamado a lista
+    expect(text).not.toContain('Reuniones');
+  });
+
+  it('el punto de recaudo ve Recaudo y Reuniones, nada más', async () => {
+    context = setUpPage({ session: authResponse({ organization: access({ role: 'COLLECTOR' }) }) });
+    const fixture = await render();
+    const menu = textOf(fixture.nativeElement.querySelector('mat-nav-list'));
+
+    expect(menu).toContain('Recaudo');
+    expect(menu).toContain('Reuniones');
+    expect(menu).not.toContain('Inicio');
+    expect(menu).not.toContain('Facturas');
   });
 
   it('sin marco regulatorio el menú queda básico', async () => {
@@ -67,6 +80,7 @@ describe('Shell', () => {
     expect(menu).not.toContain('Perfil regulatorio');
     expect(menu).toContain('PQR');
     expect(menu).toContain('Suspensión y corte');
+    expect(menu).toContain('Reuniones');
 
     // Tampoco en su menú de usuario: el perfil lo gestiona la plataforma
     fixture.nativeElement.querySelector('button[aria-label="Opciones de usuario"]').click();

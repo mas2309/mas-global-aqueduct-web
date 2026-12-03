@@ -67,6 +67,20 @@ export class SessionStore {
     );
   });
 
+  /**
+   * Toma el llamado a lista de las reuniones: el administrador y el punto de recaudo. Lista explícita: el operador,
+   * el fontanero y la consulta no tienen acceso a las reuniones.
+   */
+  readonly canTakeRollCall = computed(() => {
+    const organization = this.organization();
+    return (
+      organization !== null &&
+      (this.isPlatformAdmin() ||
+        organization.role === 'ORG_ADMIN' ||
+        organization.role === 'COLLECTOR')
+    );
+  });
+
   accessToken(): string | null {
     return this.state()?.accessToken ?? null;
   }
