@@ -72,12 +72,14 @@ export interface Property {
   /** Centro poblado, de 3 dígitos. */
   settlementCode: string | null;
   serviceAreaId: string | null;
+  /** Número de usuario o de cuenta en el sistema anterior del prestador. */
+  legacyCode: string | null;
   services: PropertyService[];
   createdAt: string;
   updatedAt: string;
 }
 
-/** Sin datos catastrales ni área, el servidor conserva los que el predio ya tenga. */
+/** Sin datos catastrales, área ni código anterior, el servidor conserva los que el predio ya tenga. */
 export interface PropertyRequest {
   address: string;
   sector: string | null;
@@ -88,6 +90,7 @@ export interface PropertyRequest {
   municipalityCode?: string;
   settlementCode?: string;
   serviceAreaId?: string;
+  legacyCode?: string;
 }
 
 export const DOCUMENT_TYPES: readonly DocumentType[] = ['CC', 'CE', 'NIT', 'TI', 'PASSPORT'];
