@@ -17,49 +17,37 @@ describe('HistoryImport', () => {
     await settle();
   });
 
-  afterEach(() => context.http.verify());
+  afterEach(() => {
+    context.http.verify();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
-  function choose(): void {
+  it('usa la carga del historial y descarga su plantilla', async () => {
     const input = element.querySelector<HTMLInputElement>('input[type=file]')!;
     Object.defineProperty(input, 'files', { value: [csv], configurable: true });
     input.dispatchEvent(new Event('change'));
-  }
-
-  function upload(validateOnly: boolean) {
-    return context.http.expectOne(
-      (candidate) =>
-        candidate.url === HISTORY_IMPORT_URL &&
-        candidate.params.get('validateOnly') === String(validateOnly),
-    );
-  }
-
-  it('revisa el historial al elegirlo y lo importa si está bien', async () => {
-    choose();
-    upload(true).flush({ rows: 6, imported: 0, errors: [] });
+    context.http
+      .expectOne(`${HISTORY_IMPORT_URL}/columns`)
+      .flush({ columns: [], requiredGroups: [] });
+    context.http
+      .expectOne(`${HISTORY_IMPORT_URL}/analyze`)
+      .flush({ status: 400 }, { status: 400, statusText: 'Bad Request' });
     await settle();
-    expect(textOf(element)).toContain('historial.csv está bien: 6 consumos para importar');
+    expect(document.body.textContent).toContain('«periodo», «consumo» y «medidor»');
 
-    [...element.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => textOf(button).includes('Importar historial'))
-      ?.click();
-    upload(false).flush({ rows: 6, imported: 6, errors: [] });
-    await settle();
-
-    expect(textOf(element)).toContain('Se importaron 6 consumos');
-  });
-
-  it('dice qué línea corregir y no importa nada', async () => {
-    choose();
-    upload(true).flush({
-      rows: 2,
-      imported: 0,
-      errors: [{ line: 3, message: 'No hay un predio con el medidor MED-999 en acueducto' }],
+    const names: string[] = [];
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:file', revokeObjectURL: () => undefined });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
     });
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => textOf(button).includes('Descargar plantilla'))
+      ?.click();
+    context.http.expectOne(`${HISTORY_IMPORT_URL}/template`).flush(new Blob(['csv']));
     await settle();
-
-    const text = textOf(element);
-    expect(text).toContain('historial.csv tiene errores: no se importó nada');
-    expect(text).toContain('No hay un predio con el medidor MED-999 en acueducto');
-    expect(text).not.toContain('Importar historial');
+    expect(names).toEqual(['plantilla-historial-consumos.csv']);
   });
 });
