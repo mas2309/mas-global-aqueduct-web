@@ -12,6 +12,8 @@ export interface VoidDialogData {
   budgetId: string;
   entryId: string;
   title: string;
+  /** Qué pasa con el valor del documento. */
+  message: string;
 }
 
 /** Anula un documento con su motivo. El documento queda en la lista, con el motivo. */
@@ -29,7 +31,7 @@ export interface VoidDialogData {
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <mat-dialog-content>
-        <p>Su valor vuelve al paso anterior. El documento queda en la lista como anulado.</p>
+        <p>{{ data.message }} El documento queda en la lista como anulado.</p>
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Motivo</mat-label>
           <input matInput formControlName="reason" maxlength="300" autocomplete="off" />

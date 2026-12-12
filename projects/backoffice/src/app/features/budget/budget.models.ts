@@ -66,6 +66,8 @@ export interface BudgetExecution {
   expenseTotals: BudgetAmounts;
   /** Disponibilidad final: ingresos menos gastos definitivos. */
   finalBalance: number;
+  /** Servicios con recaudo de facturas que ningún rubro recoge: no están en las cifras. */
+  unlinkedServices: { serviceType: ServiceType; collected: number }[];
 }
 
 export interface ModificationLine {

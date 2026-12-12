@@ -14,6 +14,16 @@ import { Budget, BUDGETS_URL, Entry, EntryStage, STAGES } from '../budget.models
 import { EntryDialog, EntryDialogData } from '../entry-dialog/entry-dialog';
 import { VoidDialog, VoidDialogData } from '../void-dialog/void-dialog';
 
+const VOID_MESSAGES: Record<EntryStage, string> = {
+  CERTIFICATE: 'Su valor vuelve a quedar disponible en el rubro.',
+  COMMITMENT: 'Su valor vuelve al certificado de disponibilidad.',
+  OBLIGATION: 'Su valor vuelve al registro presupuestal.',
+  PAYMENT:
+    'Su valor vuelve a la obligación. Si está en «Ingresos y gastos», el gasto se retira de allí con su soporte.',
+  COLLECTION:
+    'Deja de contar como recaudo. Si está en «Ingresos y gastos», el ingreso se retira de allí con su soporte.',
+};
+
 /** Los documentos de un paso de la ejecución. Desde cada uno se registra el siguiente. */
 @Component({
   selector: 'aq-entry-list',
@@ -70,6 +80,8 @@ export class EntryList {
           balance: entry.balance,
           minDate: entry.date,
           description: entry.description,
+          hint:
+            next === 'PAYMENT' ? 'También quedará como gasto en «Ingresos y gastos».' : undefined,
         },
         width: '520px',
       })
@@ -109,6 +121,7 @@ export class EntryList {
         data: {
           budgetId: this.budget().id,
           entryId: entry.id,
+          message: VOID_MESSAGES[entry.stage],
           title: `Anular ${this.names().singular.toLowerCase()} N.º ${entry.number}`,
         },
         width: '440px',

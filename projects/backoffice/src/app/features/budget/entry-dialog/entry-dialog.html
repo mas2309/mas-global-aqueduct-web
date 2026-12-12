@@ -10,6 +10,9 @@
         </span>
       }
     </p>
+    @if (data.hint) {
+      <p class="muted">{{ data.hint }}</p>
+    }
     <div class="form-grid">
       <mat-form-field appearance="outline">
         <mat-label>Fecha</mat-label>

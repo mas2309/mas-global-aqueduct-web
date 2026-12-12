@@ -12,6 +12,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { filter, Observable, switchMap } from 'rxjs';
 import { SessionStore } from '../../../core/auth/session-store';
+import { SERVICE_LABELS } from '../../../core/i18n/labels';
 import { Notifier } from '../../../core/ui/notifier';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/ui/confirm-dialog';
 import { DATEPICKER } from '../../../shared/ui/datepicker';
@@ -75,6 +76,7 @@ export class BudgetPage {
   protected readonly session = inject(SessionStore);
 
   protected readonly statusLabels = STATUS_LABELS;
+  protected readonly serviceLabels = SERVICE_LABELS;
   protected readonly stages: readonly { stage: EntryStage; label: string }[] = (
     ['CERTIFICATE', 'COMMITMENT', 'OBLIGATION', 'PAYMENT', 'COLLECTION'] as const
   ).map((stage) => ({ stage, label: STAGES[stage].plural }));
@@ -248,6 +250,7 @@ export class BudgetPage {
           sourceId: item.id,
           source: `${item.code} ${item.name}`,
           balance: stage === 'CERTIFICATE' ? amounts.available : null,
+          hint: stage === 'COLLECTION' ? collectionHint(item) : undefined,
         },
         width: '520px',
       })
@@ -289,4 +292,10 @@ export class BudgetPage {
     this.execution.reload();
     this.notifier.success(message);
   }
+}
+
+function collectionHint(item: BudgetItem): string {
+  return item.group === 'OPENING_BALANCE'
+    ? 'Es saldo del año anterior: no pasa a «Ingresos y gastos».'
+    : 'También quedará en «Ingresos y gastos». No registres aquí dinero de facturas: ese ya se suma solo y quedaría doble.';
 }

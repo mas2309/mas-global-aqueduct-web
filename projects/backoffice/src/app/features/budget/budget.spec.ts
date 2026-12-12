@@ -88,6 +88,7 @@ function execution(overrides: Partial<BudgetExecution> = {}): BudgetExecution {
     incomeTotals: amounts({ definitive: 4000, collected: 450 }),
     expenseTotals: amounts({ definitive: 3000, committed: 300 }),
     finalBalance: 1000,
+    unlinkedServices: [],
     ...overrides,
   };
 }
@@ -206,8 +207,21 @@ describe('BudgetPage', () => {
     });
     await flushReload([budget()], execution());
     click(element, '[aria-label="Registrar recaudo de Subsidios"]');
-    expect(open.mock.calls.at(-1)?.[1].data).toMatchObject({ stage: 'COLLECTION', balance: null });
+    expect(open.mock.calls.at(-1)?.[1].data).toMatchObject({
+      stage: 'COLLECTION',
+      balance: null,
+      hint: expect.stringContaining('«Ingresos y gastos»'),
+    });
     await flushReload([budget()], execution());
+  });
+
+  it('avisa de un servicio con recaudo que ningún rubro recoge', async () => {
+    await start('ORG_ADMIN', [budget()]);
+    await flushExecution(
+      execution({ unlinkedServices: [{ serviceType: 'SANITATION', collected: 90000 }] }),
+    );
+    expect(textOf(element)).toContain('Las facturas pagadas de Aseo suman $90,000');
+    expect(textOf(element)).toContain('Agrega un rubro de ingresos corrientes');
   });
 
   it('el operador solo consulta', async () => {
@@ -477,8 +491,10 @@ describe('Diálogos del presupuesto', () => {
       source: 'Certificado N.º 7',
       balance: 400,
       description: 'Nómina',
+      hint: 'Aclaración',
     });
     expect(textOf(element)).toContain('Saldo: $400');
+    expect(textOf(element)).toContain('Aclaración');
     type(element, 'input[formControlName="thirdPartyName"]', 'Contratista');
     type(element, 'input[formControlName="amount"]', '401');
     await submit();

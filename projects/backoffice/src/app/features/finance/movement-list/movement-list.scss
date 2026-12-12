@@ -105,6 +105,11 @@ table {
   white-space: nowrap;
 }
 
+.origin {
+  display: block;
+  font: var(--mat-sys-body-small);
+}
+
 .actions-cell {
   white-space: nowrap;
   text-align: right;

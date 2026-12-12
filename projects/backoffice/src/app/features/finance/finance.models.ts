@@ -23,6 +23,8 @@ export interface Movement {
   amount: number;
   /** Soporte (factura de compra, recibo); `null` si no tiene. */
   attachment: MovementAttachment | null;
+  /** Vino de un pago o recaudo del presupuesto: no se corrige ni se elimina aquí. */
+  fromBudget: boolean;
   createdAt: string;
 }
 

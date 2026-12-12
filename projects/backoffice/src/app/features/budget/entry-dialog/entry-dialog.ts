@@ -23,6 +23,8 @@ export interface EntryDialogData {
   balance: number | null;
   minDate?: string;
   description?: string;
+  /** Aclaración sobre lo que pasa al registrar. */
+  hint?: string;
 }
 
 /** Registra un documento de la ejecución: certificado, registro, obligación, pago o recaudo. */

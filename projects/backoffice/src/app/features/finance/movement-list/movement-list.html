@@ -210,7 +210,12 @@
 
           <ng-container matColumnDef="description">
             <th mat-header-cell *matHeaderCellDef>Descripción</th>
-            <td mat-cell *matCellDef="let movement">{{ movement.description }}</td>
+            <td mat-cell *matCellDef="let movement">
+              {{ movement.description }}
+              @if (movement.fromBudget) {
+                <span class="muted origin">Viene de Presupuesto: se anula allí</span>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="amount">
@@ -235,7 +240,7 @@
                   <mat-icon>attach_file</mat-icon>
                 </button>
               }
-              @if (session.canOperateOrganization()) {
+              @if (session.canOperateOrganization() && !movement.fromBudget) {
                 <button
                   mat-icon-button
                   (click)="edit(movement)"

@@ -160,6 +160,17 @@
         </mat-button-toggle-group>
       }
 
+      @for (service of data.unlinkedServices; track service.serviceType) {
+        <p class="notice" role="status">
+          Las facturas pagadas de {{ serviceLabels[service.serviceType] }} suman
+          {{ service.collected | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} y no están en el
+          presupuesto: ningún rubro las recoge.
+          @if (canEdit()) {
+            Agrega un rubro de ingresos corrientes con recaudo automático de ese servicio.
+          }
+        </p>
+      }
+
       @if (view() === 'EXECUTION') {
         @if (until()) {
           <p class="muted">
