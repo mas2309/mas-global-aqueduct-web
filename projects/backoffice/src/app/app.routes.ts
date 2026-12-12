@@ -152,6 +152,13 @@ export const routes: Routes = [
               import('./features/finance/movement-list/movement-list').then((m) => m.MovementList),
           },
           {
+            path: 'presupuesto',
+            title: 'Presupuesto · MAS Acueductos',
+            canActivate: [organizationGuard],
+            loadComponent: () =>
+              import('./features/budget/budget-page/budget-page').then((m) => m.BudgetPage),
+          },
+          {
             path: 'cobros-globales',
             title: 'Cobros globales · MAS Acueductos',
             canActivate: [organizationGuard],

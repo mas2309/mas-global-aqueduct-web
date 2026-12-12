@@ -1,0 +1,180 @@
+<div class="table-container">
+  <table>
+    <caption>
+      {{
+        income() ? 'Ingresos' : 'Gastos'
+      }}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Rubro</th>
+        <th scope="col" class="amount">Inicial</th>
+        @if (!draft()) {
+          <th scope="col" class="amount">Cambios</th>
+          <th scope="col" class="amount">Definitivo</th>
+          @if (income()) {
+            <th scope="col" class="amount">Recaudado</th>
+            <th scope="col" class="amount">%</th>
+          } @else {
+            <th scope="col" class="amount">Certificado</th>
+            <th scope="col" class="amount">Comprometido</th>
+            <th scope="col" class="amount">Obligado</th>
+            <th scope="col" class="amount">Pagado</th>
+            <th scope="col" class="amount">Disponible</th>
+            <th scope="col" class="amount">% comp.</th>
+          }
+        }
+        <th scope="col"><span class="cdk-visually-hidden">Acciones</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (group of groups(); track group.group) {
+        <tr class="group">
+          <th scope="colgroup" [attr.colspan]="columnCount()">{{ group.label }}</th>
+        </tr>
+        @for (row of group.rows; track row.item.id) {
+          @let amounts = row.amounts;
+          <tr>
+            <th scope="row">
+              {{ row.item.name }}
+              <span class="detail muted">
+                {{ row.item.code }}
+                @if (row.item.fundingSource; as source) {
+                  · {{ source }}
+                }
+                @if (row.item.invoiceService; as service) {
+                  · Se recauda con las facturas de {{ serviceLabels[service] }}
+                }
+              </span>
+            </th>
+            <td class="amount">
+              {{ amounts.initial | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+            </td>
+            @if (!draft()) {
+              <td class="amount">
+                {{ changes(amounts) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+              </td>
+              <td class="amount">
+                {{ amounts.definitive | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+              </td>
+              @if (income()) {
+                <td class="amount">
+                  {{ amounts.collected | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </td>
+                <td class="amount">
+                  {{ ratio(amounts.collected, amounts.definitive) | percent: '1.0-1' }}
+                </td>
+              } @else {
+                <td class="amount">
+                  {{ amounts.certified | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </td>
+                <td class="amount">
+                  {{ amounts.committed | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </td>
+                <td class="amount">
+                  {{ amounts.obligated | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </td>
+                <td class="amount">
+                  {{ amounts.paid | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </td>
+                <td class="amount">
+                  {{ amounts.available | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </td>
+                <td class="amount">
+                  {{ ratio(amounts.committed, amounts.definitive) | percent: '1.0-1' }}
+                </td>
+              }
+            }
+            <td class="actions-cell">
+              @if (editable()) {
+                @if (draft()) {
+                  <button
+                    mat-icon-button
+                    matTooltip="Corregir"
+                    [attr.aria-label]="'Corregir ' + row.item.name"
+                    (click)="edit.emit(row)"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    matTooltip="Eliminar"
+                    [attr.aria-label]="'Eliminar ' + row.item.name"
+                    (click)="remove.emit(row)"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                } @else if (income() && !row.item.invoiceService) {
+                  <button
+                    mat-icon-button
+                    matTooltip="Registrar recaudo"
+                    [attr.aria-label]="'Registrar recaudo de ' + row.item.name"
+                    (click)="register.emit(row)"
+                  >
+                    <mat-icon>add_card</mat-icon>
+                  </button>
+                } @else if (!income() && amounts.available > 0) {
+                  <button
+                    mat-icon-button
+                    matTooltip="Expedir certificado (CDP)"
+                    [attr.aria-label]="'Expedir certificado de ' + row.item.name"
+                    (click)="register.emit(row)"
+                  >
+                    <mat-icon>note_add</mat-icon>
+                  </button>
+                }
+              }
+            </td>
+          </tr>
+        }
+      } @empty {
+        <tr>
+          <td class="muted" [attr.colspan]="columnCount()">
+            Aún no hay rubros de {{ income() ? 'ingresos' : 'gastos' }}.
+          </td>
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+      @let total = totals();
+      <tr>
+        <th scope="row">Total</th>
+        <td class="amount">{{ total.initial | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+        @if (!draft()) {
+          <td class="amount">
+            {{ changes(total) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+          </td>
+          <td class="amount">
+            {{ total.definitive | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+          </td>
+          @if (income()) {
+            <td class="amount">
+              {{ total.collected | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+            </td>
+            <td class="amount">
+              {{ ratio(total.collected, total.definitive) | percent: '1.0-1' }}
+            </td>
+          } @else {
+            <td class="amount">
+              {{ total.certified | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+            </td>
+            <td class="amount">
+              {{ total.committed | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+            </td>
+            <td class="amount">
+              {{ total.obligated | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+            </td>
+            <td class="amount">{{ total.paid | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+            <td class="amount">
+              {{ total.available | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+            </td>
+            <td class="amount">
+              {{ ratio(total.committed, total.definitive) | percent: '1.0-1' }}
+            </td>
+          }
+        }
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>

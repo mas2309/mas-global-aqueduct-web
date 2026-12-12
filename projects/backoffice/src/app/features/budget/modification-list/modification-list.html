@@ -1,0 +1,53 @@
+@if (modifications.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Cargando modificaciones" />
+}
+@if (modifications.error()) {
+  <div class="state" role="alert">
+    <p>No pudimos cargar las modificaciones.</p>
+    <button mat-stroked-button (click)="modifications.reload()">Reintentar</button>
+  </div>
+} @else if (modifications.hasValue()) {
+  @if (modifications.value().length === 0) {
+    <div class="state"><p>El presupuesto no tiene modificaciones.</p></div>
+  } @else {
+    <div class="table-container">
+      <table aria-label="Modificaciones">
+        <thead>
+          <tr>
+            <th scope="col">N.º</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Acto y motivo</th>
+            <th scope="col">Rubros</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (modification of modifications.value(); track modification.id) {
+            <tr>
+              <td>{{ modification.number }}</td>
+              <td class="nowrap">{{ modification.date | date: 'd MMM y' }}</td>
+              <td>{{ typeLabels[modification.type] }}</td>
+              <td>
+                {{ modification.act }}
+                <span class="detail muted">{{ modification.reason }}</span>
+                @if (modification.changesGroupTotals) {
+                  <span class="detail">Cambia el total de un grupo</span>
+                }
+              </td>
+              <td>
+                <ul>
+                  @for (line of modification.lines; track line.itemId) {
+                    <li>
+                      {{ nameOf(line.itemId) }}:
+                      {{ line.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                    </li>
+                  }
+                </ul>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

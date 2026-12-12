@@ -53,6 +53,7 @@ describe('Shell', () => {
     expect(text).toContain('Informes');
     expect(text).toContain('Documentos');
     expect(text).toContain('Ingresos y gastos');
+    expect(text).toContain('Presupuesto');
     expect(text).toContain('Tarifas');
     expect(text).not.toContain('Prestadores');
     expect(text).not.toContain('Usuarios');

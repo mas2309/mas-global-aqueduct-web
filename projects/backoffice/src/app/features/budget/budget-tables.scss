@@ -1,0 +1,76 @@
+// Tablas del presupuesto: rubros, documentos y modificaciones
+.table-container {
+  overflow-x: auto;
+  margin-bottom: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+}
+
+caption {
+  padding: 12px 16px;
+  font: var(--mat-sys-title-medium);
+  text-align: left;
+}
+
+th,
+td {
+  padding: 8px 12px;
+  text-align: left;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+thead th {
+  font: var(--mat-sys-title-small);
+  white-space: nowrap;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+.group th {
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container);
+}
+
+tfoot th,
+tfoot td {
+  font-weight: 600;
+}
+
+.amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.actions-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.detail {
+  display: block;
+  font: var(--mat-sys-body-small);
+}
+
+.voided .amount,
+.voided .description {
+  text-decoration: line-through;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

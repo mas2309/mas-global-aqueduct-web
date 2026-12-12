@@ -1,0 +1,75 @@
+<h2 mat-dialog-title>{{ data.item ? 'Corregir rubro' : 'Agregar rubro' }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    @if (!draft) {
+      <p>
+        El presupuesto ya está aprobado: el rubro entra en cero y recibe su valor con una
+        modificación.
+      </p>
+    }
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Grupo</mat-label>
+      <mat-select formControlName="group">
+        <mat-optgroup label="Ingresos">
+          @for (group of incomeGroups; track group) {
+            <mat-option [value]="group">{{ groupLabels[group] }}</mat-option>
+          }
+        </mat-optgroup>
+        <mat-optgroup label="Gastos">
+          @for (group of expenseGroups; track group) {
+            <mat-option [value]="group">{{ groupLabels[group] }}</mat-option>
+          }
+        </mat-optgroup>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Código</mat-label>
+      <input matInput formControlName="code" maxlength="40" autocomplete="off" />
+      <mat-hint>El del catálogo CCPET vigente, si lo usas</mat-hint>
+      @if (form.controls.code.invalid) {
+        <mat-error>Indica el código</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Nombre</mat-label>
+      <input matInput formControlName="name" maxlength="200" autocomplete="off" />
+      @if (form.controls.name.invalid) {
+        <mat-error>Indica el nombre</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Fuente de financiación (opcional)</mat-label>
+      <input matInput formControlName="fundingSource" maxlength="100" autocomplete="off" />
+    </mat-form-field>
+    @if (draft) {
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Valor inicial</mat-label>
+        <span matTextPrefix>$&nbsp;</span>
+        <input matInput aqMoney formControlName="initialAmount" />
+        @if (form.controls.initialAmount.invalid) {
+          <mat-error>Indica un valor de cero en adelante</mat-error>
+        }
+      </mat-form-field>
+    }
+    @if (canUseInvoices()) {
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Recaudo</mat-label>
+        <mat-select formControlName="invoiceService">
+          <mat-option value="">Lo registro a mano</mat-option>
+          @for (service of services; track service) {
+            <mat-option [value]="service">
+              Automático: facturas de {{ serviceLabels[service] }}
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">Guardar</button>
+  </mat-dialog-actions>
+</form>
