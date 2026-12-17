@@ -1,0 +1,212 @@
+<section class="page">
+  <header class="page-header">
+    <div class="title">
+      <h1>Presupuesto</h1>
+      @if (budget(); as current) {
+        <span class="chip" [attr.data-state]="current.status === 'DRAFT' ? 'PENDING' : 'ACTIVE'">
+          {{ statusLabels[current.status] }}
+        </span>
+      }
+    </div>
+    <div class="actions">
+      @if (execution.hasValue()) {
+        <button mat-stroked-button (click)="export(execution.value())">
+          <mat-icon>download</mat-icon>
+          Para Excel
+        </button>
+      }
+      @if (session.canAdministerOrganization()) {
+        <button mat-stroked-button (click)="create()">
+          <mat-icon>add</mat-icon>
+          Nuevo presupuesto
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (budgets.isLoading() || execution.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando presupuesto" />
+  }
+
+  @if (budgets.error() || execution.error()) {
+    <div class="state" role="alert">
+      <p>No pudimos cargar el presupuesto.</p>
+      <button mat-stroked-button (click)="budgets.reload(); execution.reload()">Reintentar</button>
+    </div>
+  } @else if (budgets.hasValue() && budgets.value().length === 0) {
+    <div class="state">
+      <mat-icon aria-hidden="true">savings</mat-icon>
+      <p>Aún no hay presupuestos.</p>
+      <p class="muted">
+        Crea el del año, agrega los rubros de ingresos y gastos y apruébalo para empezar a expedir
+        certificados de disponibilidad.
+      </p>
+    </div>
+  }
+
+  @if (budget(); as current) {
+    <div class="filters">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Año</mat-label>
+        <mat-select [value]="current.id" (selectionChange)="select($event.value)">
+          @for (option of budgets.value(); track option.id) {
+            <mat-option [value]="option.id">{{ option.year }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (current.status !== 'DRAFT') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Corte (opcional)</mat-label>
+          <input
+            matInput
+            [matDatepicker]="picker"
+            [min]="current.year + '-01-01'"
+            [max]="current.year + '-12-31'"
+            name="until"
+            placeholder="dd/mm/aaaa"
+            [ngModel]="until()"
+            (ngModelChange)="until.set($event ?? '')"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="picker" />
+          <mat-datepicker #picker />
+        </mat-form-field>
+        <span class="muted">
+          {{ current.approvalAct }} · {{ current.approvedOn | date: 'd MMM y' }}
+        </span>
+      }
+    </div>
+
+    @if (canEdit()) {
+      <div class="toolbar">
+        <button mat-stroked-button (click)="editItem(current, null)">
+          <mat-icon>playlist_add</mat-icon>
+          Agregar rubro
+        </button>
+        @if (current.status === 'DRAFT') {
+          <button mat-flat-button (click)="approve(current)">
+            <mat-icon>verified</mat-icon>
+            Aprobar
+          </button>
+          <button mat-button (click)="delete(current)">Eliminar borrador</button>
+        } @else {
+          @if (execution.hasValue() && canExecute()) {
+            <button mat-stroked-button (click)="modify(execution.value())">
+              <mat-icon>swap_horiz</mat-icon>
+              Modificar
+            </button>
+          }
+          @if (yearIsOver()) {
+            <button mat-button (click)="close(current)">Cerrar año</button>
+          }
+        }
+      </div>
+    }
+
+    @if (execution.hasValue()) {
+      @let data = execution.value();
+      <dl class="summary">
+        <div class="tile">
+          <dt>Ingresos</dt>
+          <dd>
+            {{ data.incomeTotals.definitive | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+          </dd>
+          @if (current.status !== 'DRAFT') {
+            <span class="muted">
+              Recaudado:
+              {{
+                ratio(data.incomeTotals.collected, data.incomeTotals.definitive) | percent: '1.0-1'
+              }}
+            </span>
+          }
+        </div>
+        <div class="tile">
+          <dt>Gastos</dt>
+          <dd>
+            {{ data.expenseTotals.definitive | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+          </dd>
+          @if (current.status !== 'DRAFT') {
+            <span class="muted">
+              Comprometido:
+              {{
+                ratio(data.expenseTotals.committed, data.expenseTotals.definitive)
+                  | percent: '1.0-1'
+              }}
+            </span>
+          }
+        </div>
+        <div class="tile">
+          <dt>Disponibilidad final</dt>
+          <dd>{{ data.finalBalance | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</dd>
+          <span class="muted">
+            {{
+              data.finalBalance < 0 ? 'Los gastos superan los ingresos' : 'Ingresos menos gastos'
+            }}
+          </span>
+        </div>
+      </dl>
+
+      @if (current.status !== 'DRAFT') {
+        <mat-button-toggle-group
+          class="views"
+          [value]="view()"
+          (change)="view.set($event.value)"
+          aria-label="Qué ver del presupuesto"
+        >
+          <mat-button-toggle value="EXECUTION">Ejecución</mat-button-toggle>
+          @for (option of stages; track option.stage) {
+            <mat-button-toggle [value]="option.stage">{{ option.label }}</mat-button-toggle>
+          }
+          <mat-button-toggle value="MODIFICATIONS">Modificaciones</mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+
+      @for (service of data.unlinkedServices; track service.serviceType) {
+        <p class="notice" role="status">
+          Las facturas pagadas de {{ serviceLabels[service.serviceType] }} suman
+          {{ service.collected | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} y no están en el
+          presupuesto: ningún rubro las recoge.
+          @if (canEdit()) {
+            Agrega un rubro de ingresos corrientes con recaudo automático de ese servicio.
+          }
+        </p>
+      }
+
+      @if (view() === 'EXECUTION') {
+        @if (until()) {
+          <p class="muted">
+            Cifras con corte al {{ data.until | date: 'd MMM y' }}. Quita el corte para registrar.
+          </p>
+        }
+        <aq-execution-table
+          [rows]="incomeRows(data)"
+          [totals]="data.incomeTotals"
+          [income]="true"
+          [status]="current.status"
+          [editable]="canExecute()"
+          (edit)="editItem(current, $event.item)"
+          (remove)="removeItem(current, $event.item)"
+          (register)="register(current, $event)"
+        />
+        <aq-execution-table
+          [rows]="expenseRows(data)"
+          [totals]="data.expenseTotals"
+          [income]="false"
+          [status]="current.status"
+          [editable]="canExecute()"
+          (edit)="editItem(current, $event.item)"
+          (remove)="removeItem(current, $event.item)"
+          (register)="register(current, $event)"
+        />
+      } @else if (view() === 'MODIFICATIONS') {
+        <aq-modification-list [budgetId]="current.id" [items]="itemsOf(data)" />
+      } @else if (stage(); as selected) {
+        <aq-entry-list
+          [budget]="current"
+          [stage]="selected"
+          [editable]="canEdit()"
+          (changed)="execution.reload()"
+        />
+      }
+    }
+  }
+</section>

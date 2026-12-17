@@ -26,6 +26,7 @@ function movement(overrides: Partial<Movement> = {}): Movement {
     description: 'Reparación de tubería',
     amount: 150000,
     attachment: null,
+    fromBudget: false,
     createdAt: '2026-10-05T15:00:00Z',
     ...overrides,
   };
@@ -159,6 +160,14 @@ describe('MovementList', () => {
     // Solo el movimiento con soporte ofrece descargarlo
     expect(element.querySelectorAll('button[aria-label^="Descargar soporte"]')).toHaveLength(1);
     expect(element.querySelectorAll('button[aria-label^="Corregir"]')).toHaveLength(2);
+  });
+
+  it('lo que viene del presupuesto no se corrige ni se elimina aquí', async () => {
+    await open();
+    await load([movement({ fromBudget: true })]);
+    expect(textOf(element)).toContain('Viene de Presupuesto');
+    expect(element.querySelectorAll('button[aria-label^="Corregir"]')).toHaveLength(0);
+    expect(element.querySelectorAll('button[aria-label^="Eliminar"]')).toHaveLength(0);
   });
 
   it('filtra por fechas y tipo volviendo a la primera página', async () => {

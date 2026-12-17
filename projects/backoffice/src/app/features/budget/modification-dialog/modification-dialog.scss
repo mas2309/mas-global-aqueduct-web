@@ -1,0 +1,23 @@
+.type {
+  margin: 4px 0 16px;
+}
+
+.side-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+
+  h3 {
+    margin: 8px 0;
+    font: var(--mat-sys-title-small);
+  }
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  align-items: start;
+  gap: 8px;
+  margin-bottom: 8px;
+}

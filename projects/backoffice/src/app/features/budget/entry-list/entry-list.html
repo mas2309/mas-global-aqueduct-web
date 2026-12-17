@@ -1,0 +1,115 @@
+@if (entries.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Cargando documentos" />
+}
+@if (entries.error()) {
+  <div class="state" role="alert">
+    <p>No pudimos cargar los documentos.</p>
+    <button mat-stroked-button (click)="entries.reload()">Reintentar</button>
+  </div>
+} @else if (entries.hasValue()) {
+  @if (entries.value().length === 0) {
+    <div class="state">
+      <p>Aún no hay documentos en «{{ names().plural }}».</p>
+      <p class="muted">
+        @switch (stage()) {
+          @case ('CERTIFICATE') {
+            Se expiden desde cada rubro de gasto, en «Ejecución».
+          }
+          @case ('COLLECTION') {
+            Se registran desde cada rubro de ingreso, en «Ejecución». El recaudo de las facturas se
+            suma solo.
+          }
+          @default {
+            Se registran desde el documento del paso anterior.
+          }
+        }
+      </p>
+    </div>
+  } @else {
+    <div class="table-container">
+      <table [attr.aria-label]="names().plural">
+        <thead>
+          <tr>
+            <th scope="col">N.º</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Rubro</th>
+            <th scope="col">Descripción</th>
+            <th scope="col" class="amount">Valor</th>
+            @if (names().next) {
+              <th scope="col" class="amount">Saldo</th>
+            }
+            <th scope="col"><span class="cdk-visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of entries.value(); track entry.id) {
+            <tr [class.voided]="entry.voidReason">
+              <td>{{ entry.number }}</td>
+              <td class="nowrap">{{ entry.date | date: 'd MMM y' }}</td>
+              <td>
+                {{ entry.itemName }}
+                <span class="detail muted">{{ entry.itemCode }}</span>
+              </td>
+              <td>
+                <span class="description">{{ entry.description }}</span>
+                @if (entry.thirdPartyName) {
+                  <span class="detail muted">
+                    {{ entry.thirdPartyName }} {{ entry.thirdPartyDocument }}
+                  </span>
+                }
+                @if (entry.voidReason) {
+                  <span class="detail">Anulado: {{ entry.voidReason }}</span>
+                }
+              </td>
+              <td class="amount">
+                {{ entry.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                @if (entry.released > 0) {
+                  <span class="detail muted">
+                    Liberado {{ entry.released | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                  </span>
+                }
+              </td>
+              @if (names().next) {
+                <td class="amount">
+                  {{ entry.balance | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </td>
+              }
+              <td class="actions-cell">
+                @if (editable() && !entry.voidReason) {
+                  @if (names().next && entry.balance > 0) {
+                    <button
+                      mat-icon-button
+                      [matTooltip]="nextAction()"
+                      [attr.aria-label]="nextAction() + ' del N.º ' + entry.number"
+                      (click)="advance(entry)"
+                    >
+                      <mat-icon>arrow_forward</mat-icon>
+                    </button>
+                  }
+                  @if (releasable(entry)) {
+                    <button
+                      mat-icon-button
+                      matTooltip="Liberar saldo"
+                      [attr.aria-label]="'Liberar saldo del N.º ' + entry.number"
+                      (click)="release(entry)"
+                    >
+                      <mat-icon>undo</mat-icon>
+                    </button>
+                  }
+                  <button
+                    mat-icon-button
+                    matTooltip="Anular"
+                    [attr.aria-label]="'Anular el N.º ' + entry.number"
+                    (click)="annul(entry)"
+                  >
+                    <mat-icon>block</mat-icon>
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

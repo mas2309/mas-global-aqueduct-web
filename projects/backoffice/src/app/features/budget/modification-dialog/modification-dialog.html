@@ -1,0 +1,113 @@
+<h2 mat-dialog-title>Modificar presupuesto {{ data.budget.year }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    <mat-button-toggle-group
+      formControlName="type"
+      aria-label="Tipo de modificación"
+      class="type"
+      (change)="resetLines()"
+    >
+      <mat-button-toggle value="TRANSFER">Traslado</mat-button-toggle>
+      <mat-button-toggle value="ADDITION">Adición</mat-button-toggle>
+      <mat-button-toggle value="REDUCTION">Reducción</mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <div class="form-grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha</mat-label>
+        <input
+          matInput
+          [matDatepicker]="picker"
+          [min]="minDate"
+          [max]="maxDate"
+          formControlName="date"
+          placeholder="dd/mm/aaaa"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="picker" />
+        <mat-datepicker #picker />
+        @if (form.controls.date.invalid) {
+          <mat-error>Entre el {{ minDate }} y el {{ maxDate }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Acto que la autoriza</mat-label>
+        <input matInput formControlName="act" maxlength="150" autocomplete="off" />
+        @if (form.controls.act.invalid) {
+          <mat-error>Indica el acuerdo o la resolución</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="span">
+        <mat-label>Motivo</mat-label>
+        <input matInput formControlName="reason" maxlength="500" autocomplete="off" />
+        @if (form.controls.reason.invalid) {
+          <mat-error>Indica el motivo</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    @for (side of sides(); track side.name) {
+      <section [formArrayName]="side.name">
+        <div class="side-header">
+          <h3>{{ side.title }}</h3>
+          <span class="muted">
+            {{ totals()[side.name] | currency: 'COP' : 'symbol-narrow' : '1.0-2' }}
+          </span>
+        </div>
+        @for (line of form.controls[side.name].controls; track line; let index = $index) {
+          <div class="line" [formGroupName]="index">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Rubro</mat-label>
+              <mat-select formControlName="itemId">
+                @for (row of side.rows; track row.item.id) {
+                  <mat-option [value]="row.item.id">
+                    {{ row.item.code }} {{ row.item.name }}
+                  </mat-option>
+                }
+              </mat-select>
+              @if (line.controls.itemId.invalid) {
+                <mat-error>Elige el rubro</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Valor</mat-label>
+              <span matTextPrefix>$&nbsp;</span>
+              <input matInput aqMoney formControlName="amount" />
+              @if (line.controls.amount.invalid) {
+                <mat-error>Mayor que cero</mat-error>
+              }
+            </mat-form-field>
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Quitar rubro"
+              [disabled]="form.controls[side.name].length === 1"
+              (click)="remove(side.name, index)"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+        <button mat-button type="button" (click)="add(side.name)">
+          <mat-icon>add</mat-icon>
+          Otro rubro
+        </button>
+      </section>
+    }
+
+    @if (!balanced()) {
+      <p class="muted">Los dos lados deben sumar lo mismo.</p>
+    } @else if (changesGroupTotals()) {
+      <p class="muted">
+        Cambia el total de un grupo. En el régimen del Decreto 115 de 1996 eso no lo aprueba la
+        junta directiva sino el Confis o su delegado; confirma quién lo aprueba en tu municipio.
+      </p>
+    }
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">Registrar</button>
+  </mat-dialog-actions>
+</form>
