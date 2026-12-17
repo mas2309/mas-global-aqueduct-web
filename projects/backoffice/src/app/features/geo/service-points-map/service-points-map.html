@@ -1,0 +1,203 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Mapa de puntos</h1>
+      @if (points.hasValue()) {
+        <span class="muted">
+          {{ located() }} de {{ total() }} predios ubicados · {{ total() - located() }} sin ubicar
+        </span>
+      }
+    </div>
+  </header>
+
+  @if (points.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando puntos" />
+  }
+  @if (points.error()) {
+    <div class="state" role="alert">
+      <p>No pudimos cargar los puntos.</p>
+      <button mat-stroked-button (click)="points.reload()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="layout">
+      <aside class="side">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Buscar</mat-label>
+          <input
+            matInput
+            [value]="query()"
+            (input)="query.set($any($event.target).value)"
+            placeholder="Nombre, código, dirección o medidor"
+          />
+          <mat-icon matSuffix aria-hidden="true">search</mat-icon>
+        </mat-form-field>
+        <mat-slide-toggle [checked]="onlyMissing()" (change)="onlyMissing.set($event.checked)">
+          Solo sin ubicar
+        </mat-slide-toggle>
+
+        @if (selected(); as point) {
+          <mat-card appearance="outlined" class="detail">
+            <mat-card-content>
+              <strong>{{ point.subscriberCode }} · {{ point.subscriberName }}</strong>
+              <div class="muted">
+                {{ point.address }}{{ point.sector ? ' · ' + point.sector : '' }}
+              </div>
+              @if (point.meterSerial) {
+                <div class="muted">Medidor {{ point.meterSerial }}</div>
+              }
+
+              @if (point.location; as location) {
+                <p class="location">
+                  <span class="dot" [style.background]="colorOf(point)"></span>
+                  {{ sourceLabels[location.source] }}
+                  @if (location.accuracyMeters !== null) {
+                    · ± {{ location.accuracyMeters | number: '1.0-1' }} m
+                  }
+                  · {{ location.capturedAt | date: 'dd/MM/yyyy HH:mm' }}
+                </p>
+                @if (isLowAccuracy(point)) {
+                  <p class="warning">
+                    Precisión baja: se pide ± {{ minAccuracy() }} m. Revísalo en el mapa o en campo.
+                  </p>
+                }
+                <p class="muted coordinates">{{ location.latitude }}, {{ location.longitude }}</p>
+                @if (photoUrl(); as url) {
+                  <img class="photo" [src]="url" alt="Foto del medidor" />
+                }
+              } @else {
+                <p class="warning">Sin ubicar.</p>
+              }
+
+              @if (placing()) {
+                <div class="edit">
+                  <p class="muted">
+                    Haz clic en el mapa o arrastra la marca roja. También puedes escribir las
+                    coordenadas.
+                  </p>
+                  <div class="row">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>Latitud</mat-label>
+                      <input
+                        matInput
+                        inputmode="decimal"
+                        [value]="typedLatitude()"
+                        (input)="typedLatitude.set($any($event.target).value)"
+                      />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>Longitud</mat-label>
+                      <input
+                        matInput
+                        inputmode="decimal"
+                        [value]="typedLongitude()"
+                        (input)="typedLongitude.set($any($event.target).value)"
+                      />
+                    </mat-form-field>
+                  </div>
+                  <button mat-stroked-button type="button" (click)="showTyped()">
+                    Ver en el mapa
+                  </button>
+                  @if (moved(); as distance) {
+                    <p>Se mueve {{ distance }} de donde estaba.</p>
+                  }
+                  <div class="actions">
+                    <button mat-button type="button" (click)="cancelEdit()">Cancelar</button>
+                    <button
+                      mat-flat-button
+                      type="button"
+                      [disabled]="!draft() || saving()"
+                      (click)="save()"
+                    >
+                      Guardar ubicación
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="actions">
+                  @if (point.location) {
+                    <button mat-button type="button" (click)="loadHistory()">Historial</button>
+                  }
+                  @if (session.canOperateOrganization()) {
+                    <button mat-stroked-button type="button" (click)="startPlacing()">
+                      <mat-icon>edit_location_alt</mat-icon>
+                      {{ point.location ? 'Mover en el mapa' : 'Ubicar en el mapa' }}
+                    </button>
+                  }
+                </div>
+              }
+
+              @if (history(); as changes) {
+                <ol class="history" aria-label="Historial de la ubicación">
+                  @for (change of changes; track change.recordedAt) {
+                    <li>
+                      {{ change.recordedAt | date: 'dd/MM/yyyy HH:mm' }} ·
+                      {{ sourceLabels[change.source] }}
+                      @if (change.accuracyMeters !== null) {
+                        · ± {{ change.accuracyMeters | number: '1.0-1' }} m
+                      }
+                    </li>
+                  }
+                </ol>
+              }
+            </mat-card-content>
+          </mat-card>
+        }
+
+        <ul class="list" aria-label="Puntos de servicio">
+          @for (point of listed(); track point.propertyId) {
+            <li>
+              <button
+                type="button"
+                class="item"
+                [class.active]="point.propertyId === selectedId()"
+                (click)="select(point.propertyId)"
+              >
+                <mat-icon
+                  aria-hidden="true"
+                  [style.color]="point.location ? colorOf(point) : null"
+                  >{{ point.location ? 'location_on' : 'location_off' }}</mat-icon
+                >
+                <span>
+                  <strong>{{ point.subscriberCode }} · {{ point.subscriberName }}</strong>
+                  <span class="muted">{{ point.address }}</span>
+                </span>
+              </button>
+            </li>
+          } @empty {
+            @if (points.hasValue()) {
+              <li class="muted empty">No hay puntos que coincidan.</li>
+            }
+          }
+        </ul>
+        @if (filtered().length > maxListed) {
+          <p class="muted">
+            Se muestran {{ maxListed }} de {{ filtered().length }}. Usa el buscador para encontrar
+            los demás.
+          </p>
+        }
+      </aside>
+
+      <div class="map">
+        <aq-geo-map
+          [points]="mapPoints()"
+          [selectedId]="selectedId()"
+          [placing]="placing()"
+          [draft]="draft()"
+          (pointSelected)="select($event)"
+          (placed)="onPlaced($event)"
+        />
+        <div class="legend" aria-label="Leyenda">
+          <span><span class="dot" [style.background]="colors.gps"></span>GPS en campo</span>
+          <span
+            ><span class="dot" [style.background]="colors.lowAccuracy"></span>GPS con precisión
+            baja</span
+          >
+          <span
+            ><span class="dot" [style.background]="colors.manual"></span>Ajustada en oficina</span
+          >
+          <span><span class="dot" [style.background]="colors.imported"></span>Importada</span>
+        </div>
+      </div>
+    </div>
+  }
+</section>

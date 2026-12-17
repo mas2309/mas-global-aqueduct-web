@@ -9,6 +9,7 @@ import {
   platformAdminGuard,
   rollCallGuard,
 } from './core/auth/guards';
+import { geoGuard } from './features/geo/geo-guard';
 
 /** Rutas en español: son las que ve el usuario en la barra de direcciones. */
 export const routes: Routes = [
@@ -111,6 +112,15 @@ export const routes: Routes = [
             canActivate: [organizationGuard],
             loadComponent: () =>
               import('./features/readings/readings/readings').then((m) => m.Readings),
+          },
+          {
+            path: 'mapa',
+            title: 'Mapa de puntos · MAS Acueductos',
+            canActivate: [organizationGuard, geoGuard],
+            loadComponent: () =>
+              import('./features/geo/service-points-map/service-points-map').then(
+                (m) => m.ServicePointsMap,
+              ),
           },
           {
             path: 'facturas',
