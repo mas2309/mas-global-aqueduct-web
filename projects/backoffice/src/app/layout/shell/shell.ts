@@ -15,6 +15,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { SessionStore } from '../../core/auth/session-store';
 import { ROLE_LABELS } from '../../core/i18n/labels';
 import { Notifier } from '../../core/ui/notifier';
+import { GeoStatus } from '../../features/geo/geo-status';
 import { RegulatoryStatus } from '../../features/regulatory/regulatory-status';
 
 interface NavItem {
@@ -48,6 +49,7 @@ export class Shell {
   private readonly notifier = inject(Notifier);
   protected readonly session = inject(SessionStore);
   protected readonly regulatory = inject(RegulatoryStatus);
+  private readonly geo = inject(GeoStatus);
   protected readonly roleLabels = ROLE_LABELS;
 
   /** En pantallas pequeñas el menú lateral se superpone y se cierra al navegar. */
@@ -71,6 +73,10 @@ export class Shell {
       items.push({ path: '/inicio', label: 'Inicio', icon: 'home' });
       items.push({ path: '/suscriptores', label: 'Suscriptores', icon: 'groups' });
       items.push({ path: '/lecturas', label: 'Lecturas', icon: 'speed' });
+      // Solo si el prestador activó «Mapas y rutas» (en Lecturas)
+      if (this.geo.enabled()) {
+        items.push({ path: '/mapa', label: 'Mapa de puntos', icon: 'location_on' });
+      }
       if (this.session.canCollect()) {
         items.push({ path: '/recaudo', label: 'Recaudo', icon: 'point_of_sale' });
       }

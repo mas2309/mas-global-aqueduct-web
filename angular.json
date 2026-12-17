@@ -32,7 +32,15 @@
                 "input": "projects/backoffice/public"
               }
             ],
-            "styles": ["projects/backoffice/src/styles.scss"],
+            "styles": [
+              "projects/backoffice/src/styles.scss",
+              {
+                "input": "node_modules/leaflet/dist/leaflet.css",
+                "bundleName": "leaflet",
+                "inject": false
+              }
+            ],
+            "allowedCommonJsDependencies": ["leaflet"],
             "stylePreprocessorOptions": {
               "includePaths": ["projects"]
             }

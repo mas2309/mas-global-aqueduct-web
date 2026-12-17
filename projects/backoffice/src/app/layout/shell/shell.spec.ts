@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { access, authResponse, UTILITY_ID, user } from '../../../testing/fixtures';
 import { PageTestContext, settle, setUpPage, textOf } from '../../../testing/setup';
 import { AUTH_URL } from '../../core/auth/auth-api';
+import { GEO_SETTINGS_URL } from '../../features/geo/geo.models';
 import { REGULATORY_PROFILE_URL } from '../../features/regulatory/regulatory.models';
 import { Shell } from './shell';
 
@@ -13,13 +14,29 @@ describe('Shell', () => {
     context.http.verify();
   });
 
-  /** Responde las consultas pendientes del perfil regulatorio; por defecto, sin marco. */
-  function answerProfile(framework = 'NONE', reportsToSui = false, usesServiceAreas = false): void {
+  /**
+   * Responde las consultas pendientes del perfil regulatorio (por defecto, sin marco) y de la configuración de
+   * mapas (por defecto, apagada).
+   */
+  function answerProfile(
+    framework = 'NONE',
+    reportsToSui = false,
+    usesServiceAreas = false,
+    geoEnabled = false,
+  ): void {
     context.http
       .match(REGULATORY_PROFILE_URL)
       .forEach((request) =>
         request.flush({ framework, usesServiceAreas, rules: { reportsToSui } }),
       );
+    context.http.match(GEO_SETTINGS_URL).forEach((request) =>
+      request.flush({
+        enabled: geoEnabled,
+        trackRuns: false,
+        requireMeterPhoto: true,
+        minAccuracyMeters: 10,
+      }),
+    );
   }
 
   async function render(framework = 'NONE', reportsToSui = false, usesServiceAreas = false) {
@@ -111,6 +128,24 @@ describe('Shell', () => {
     expect(textOf(withAreas.nativeElement.querySelector('mat-nav-list'))).toContain(
       'Áreas de prestación',
     );
+  });
+
+  it('el mapa de puntos solo aparece si el prestador activó los mapas', async () => {
+    context = setUpPage();
+    const basic = await render();
+    expect(textOf(basic.nativeElement.querySelector('mat-nav-list'))).not.toContain(
+      'Mapa de puntos',
+    );
+    answerProfile();
+    context.http.verify();
+
+    TestBed.resetTestingModule();
+    context = setUpPage();
+    const fixture = TestBed.createComponent(Shell);
+    await settle();
+    answerProfile('NONE', false, false, true);
+    await settle();
+    expect(textOf(fixture.nativeElement.querySelector('mat-nav-list'))).toContain('Mapa de puntos');
   });
 
   it('sin marco pero reportando al SUI muestra los archivos', async () => {
