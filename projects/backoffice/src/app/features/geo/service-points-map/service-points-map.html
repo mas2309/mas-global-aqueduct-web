@@ -8,6 +8,12 @@
         </span>
       }
     </div>
+    @if (session.canAdministerOrganization()) {
+      <a mat-stroked-button routerLink="/mapa/importar">
+        <mat-icon>upload_file</mat-icon>
+        Importar coordenadas
+      </a>
+    }
   </header>
 
   @if (points.isLoading()) {

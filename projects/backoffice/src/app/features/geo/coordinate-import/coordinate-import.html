@@ -1,0 +1,232 @@
+<section class="page">
+  <a mat-button routerLink="/mapa" class="back">
+    <mat-icon>arrow_back</mat-icon>
+    Mapa de puntos
+  </a>
+
+  <header class="page-header">
+    <h1>Importar coordenadas</h1>
+  </header>
+
+  @if (loaded() === null) {
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <p>
+          Carga las ubicaciones que ya tienes de los predios. Primero te mostramos qué pasará con
+          cada fila y dónde queda cada punto; nada se guarda hasta que confirmes.
+        </p>
+        <ul class="notes">
+          <li>
+            <strong>Formatos:</strong> CSV o Excel, KML o KMZ (Google Earth) y shapefile de puntos
+            comprimido en ZIP, con sus archivos .shp, .dbf y .prj.
+          </li>
+          <li>
+            <strong>Cada fila necesita un dato del predio:</strong> medidor, código anterior, NUIU o
+            código del suscriptor, y sus coordenadas: <strong>latitud</strong> y
+            <strong>longitud</strong>, o <strong>este</strong> y <strong>norte</strong>.
+          </li>
+          <li>
+            Sirven WGS84 (GPS, Google), MAGNA-SIRGAS, Origen Nacional CTM12 y las zonas antiguas de
+            Gauss-Krüger. Si el archivo no dice en qué sistema viene, te pedimos elegirlo.
+          </li>
+          <li>
+            Las ubicaciones tomadas con GPS en campo o ajustadas en la oficina se conservan, salvo
+            que elijas reemplazarlas.
+          </li>
+        </ul>
+        <div class="actions">
+          <input
+            #picker
+            type="file"
+            accept=".csv,.xlsx,.xls,.kml,.kmz,.zip,text/csv,application/vnd.google-earth.kml+xml,application/zip"
+            class="cdk-visually-hidden"
+            aria-label="Archivo de coordenadas"
+            (change)="chooseFile($event)"
+          />
+          <button mat-stroked-button [disabled]="busy()" (click)="picker.click()">
+            <mat-icon>upload_file</mat-icon>
+            {{ file() ? 'Elegir otro archivo' : 'Elegir archivo' }}
+          </button>
+          @if (file(); as chosen) {
+            <span class="muted">{{ chosen.name }}</span>
+          }
+        </div>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  @if (busy()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Revisando el archivo" />
+  }
+
+  <div aria-live="polite">
+    @if (review(); as current) {
+      @if (loaded() !== null) {
+        <mat-card appearance="outlined" class="done">
+          <mat-card-content>
+            <h2>
+              <mat-icon aria-hidden="true">check_circle</mat-icon>
+              {{
+                loaded() === 1 ? 'Se cargó 1 ubicación' : 'Se cargaron ' + loaded() + ' ubicaciones'
+              }}
+            </h2>
+            @if (problems().length > 0) {
+              <p class="muted">
+                {{ problems().length }}
+                {{ problems().length === 1 ? 'fila quedó' : 'filas quedaron' }} sin cargar o para
+                revisar. Descarga el reporte, corrige el archivo y vuelve a cargarlo: lo ya
+                importado se reemplaza.
+              </p>
+            }
+            <div class="actions">
+              <a mat-flat-button routerLink="/mapa">Ver en el mapa</a>
+              @if (problems().length > 0) {
+                <button mat-stroked-button (click)="downloadReport()">
+                  <mat-icon>download</mat-icon>
+                  Reporte de filas
+                </button>
+              }
+              <button mat-button (click)="startOver()">Cargar otro archivo</button>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      } @else {
+        <div class="settings">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Sistema de coordenadas</mat-label>
+            <select
+              matNativeControl
+              [value]="options().system ?? ''"
+              [required]="current.systemRequired"
+              (change)="setSystem($event)"
+            >
+              <option value="">
+                {{ current.systemRequired ? 'Elige el sistema' : 'El que dice el archivo' }}
+              </option>
+              @for (system of systemChoices(); track system.epsg) {
+                <option [value]="system.epsg">{{ system.label }} (EPSG:{{ system.epsg }})</option>
+              }
+            </select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Encontrar el predio por</mat-label>
+            <select matNativeControl [value]="current.key" (change)="setKey($event)">
+              @for (key of current.availableKeys; track key) {
+                <option [value]="key">{{ keyLabels[key] }}</option>
+              }
+            </select>
+          </mat-form-field>
+          <mat-checkbox
+            [checked]="options().replaceExisting"
+            (change)="setReplaceExisting($event.checked)"
+          >
+            Reemplazar ubicaciones tomadas en campo o ajustadas en la oficina
+          </mat-checkbox>
+        </div>
+
+        @if (current.systemRequired) {
+          <div class="callout warning" role="alert">
+            <mat-icon aria-hidden="true">help_outline</mat-icon>
+            <p>
+              Las coordenadas están en metros, pero el archivo no dice de qué zona. Elige el sistema
+              en que se tomaron (pregúntalo a quien hizo el archivo): las zonas antiguas usan los
+              mismos números y una equivocada corre los puntos cientos de kilómetros.
+            </p>
+          </div>
+        } @else {
+          @if (wrongZone()) {
+            <div class="callout warning" role="alert">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              <p>
+                Muchos puntos quedan lejos de los demás o fuera de Colombia con
+                <strong>{{ current.system?.label }}</strong
+                >. Casi siempre es otra zona: prueba con la del municipio antes de cargar.
+              </p>
+            </div>
+          }
+          <p class="muted">
+            {{ current.rows.length }} {{ current.rows.length === 1 ? 'fila' : 'filas' }} en
+            {{ current.system?.label }}, buscando el predio por
+            {{ keyLabels[current.key] | lowercase }}.
+          </p>
+
+          <ul class="summary" aria-label="Resultado de la revisión">
+            @for (item of summary(); track item.status) {
+              <li [class.problem]="!item.color">
+                <span
+                  class="dot"
+                  [style.background]="item.color ?? 'var(--mat-sys-error)'"
+                  aria-hidden="true"
+                ></span>
+                <strong>{{ item.count | number }}</strong> {{ statusLabels[item.status] }}
+              </li>
+            }
+          </ul>
+
+          @if (mapPoints().length > 0) {
+            <aq-geo-map class="preview" [points]="mapPoints()" />
+          }
+
+          @if ((current.counts.OUTLIER ?? 0) > 0) {
+            <mat-checkbox
+              [checked]="options().includeOutliers"
+              (change)="setIncludeOutliers($event.checked)"
+            >
+              Cargar también los {{ current.counts.OUTLIER }} puntos lejos de los demás (en naranja)
+            </mat-checkbox>
+          }
+
+          @if (problems().length > 0) {
+            <h2 class="step-title">Filas para revisar</h2>
+            <table class="grid">
+              <caption class="cdk-visually-hidden">
+                Filas que no se cargan o hay que revisar
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Línea</th>
+                  <th scope="col">Dato del predio</th>
+                  <th scope="col">Suscriptor</th>
+                  <th scope="col">Qué pasa</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of problems().slice(0, shownProblems); track row.line) {
+                  <tr>
+                    <td>{{ row.line }}</td>
+                    <td>{{ row.key ?? '—' }}</td>
+                    <td>{{ row.subscriberName ?? '—' }}</td>
+                    <td>
+                      <strong>{{ statusLabels[row.status] }}</strong>
+                      @if (row.message) {
+                        <span class="muted">· {{ row.message }}</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (problems().length > shownProblems) {
+              <p class="muted">
+                Se muestran {{ shownProblems }} de {{ problems().length }}; el reporte las trae
+                todas.
+              </p>
+            }
+          }
+
+          <div class="actions">
+            <button mat-flat-button [disabled]="busy() || toLoad() === 0" (click)="load()">
+              {{ toLoad() === 1 ? 'Cargar 1 ubicación' : 'Cargar ' + toLoad() + ' ubicaciones' }}
+            </button>
+            @if (problems().length > 0) {
+              <button mat-stroked-button (click)="downloadReport()">
+                <mat-icon>download</mat-icon>
+                Reporte de filas
+              </button>
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+</section>

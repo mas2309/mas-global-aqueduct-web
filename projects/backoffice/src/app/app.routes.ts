@@ -123,6 +123,16 @@ export const routes: Routes = [
               ),
           },
           {
+            path: 'mapa/importar',
+            title: 'Importar coordenadas · MAS Acueductos',
+            // Como la carga de suscriptores, solo el administrador del prestador
+            canActivate: [organizationAdminGuard, geoGuard],
+            loadComponent: () =>
+              import('./features/geo/coordinate-import/coordinate-import').then(
+                (m) => m.CoordinateImport,
+              ),
+          },
+          {
             path: 'facturas',
             title: 'Facturas · MAS Acueductos',
             canActivate: [organizationGuard],
