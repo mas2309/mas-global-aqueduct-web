@@ -1,0 +1,327 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <a mat-button routerLink="/rutas" class="back">
+        <mat-icon>arrow_back</mat-icon>
+        Rutas
+      </a>
+      <h1>{{ route.hasValue() ? route.value().name : 'Ruta de lectura' }}</h1>
+      @if (stops.hasValue()) {
+        <span class="muted">
+          {{ points().length }} puntos · {{ located() }} con ubicación · recorrido en línea recta
+          {{ length() }}
+        </span>
+      }
+    </div>
+    @if (mode() === 'order') {
+      <div class="actions">
+        <button mat-button type="button" [disabled]="!stops.hasValue()" (click)="exportBook()">
+          <mat-icon>download</mat-icon>
+          Exportar libro de ruta
+        </button>
+        @if (session.canOperateOrganization()) {
+          <button mat-button type="button" (click)="startEditing()">
+            <mat-icon>edit</mat-icon>
+            Nombre e inicio
+          </button>
+          <button mat-button type="button" (click)="remove()">
+            <mat-icon>delete</mat-icon>
+            Eliminar
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (stops.isLoading() && !stops.hasValue()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando la ruta" />
+  }
+
+  @if (route.error() || stops.error()) {
+    <div class="state" role="alert">
+      <p>No pudimos cargar la ruta.</p>
+      <a mat-stroked-button routerLink="/rutas">Volver a las rutas</a>
+    </div>
+  } @else if (stops.hasValue()) {
+    <div class="layout">
+      <aside class="side">
+        @switch (mode()) {
+          @case ('add') {
+            <mat-card appearance="outlined">
+              <mat-card-content>
+                <h2>Agregar puntos sin ruta</h2>
+                <p class="muted">
+                  Elígelos en la lista, haz clic en los puntos grises del mapa o dibuja un
+                  rectángulo. Se agregan al final de la ruta.
+                </p>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Buscar</mat-label>
+                  <input
+                    matInput
+                    [value]="query()"
+                    (input)="query.set($any($event.target).value)"
+                    placeholder="Nombre, código, dirección o sector"
+                  />
+                </mat-form-field>
+                <div class="actions">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [class.active-tool]="selectingArea()"
+                    (click)="selectingArea.set(!selectingArea())"
+                  >
+                    <mat-icon>highlight_alt</mat-icon>
+                    {{ selectingArea() ? 'Dibuja en el mapa…' : 'Rectángulo en el mapa' }}
+                  </button>
+                  <button mat-button type="button" (click)="chooseListed()">
+                    Elegir los listados
+                  </button>
+                </div>
+                @if (unrouted.isLoading()) {
+                  <mat-progress-bar mode="indeterminate" aria-label="Cargando puntos sin ruta" />
+                }
+                <ul class="list candidates" aria-label="Puntos sin ruta">
+                  @for (point of listedCandidates(); track point.propertyId) {
+                    <li>
+                      <mat-checkbox
+                        [checked]="chosen().has(point.propertyId)"
+                        (change)="toggle(point.propertyId)"
+                      >
+                        <strong>{{ point.subscriberCode }} · {{ point.subscriberName }}</strong>
+                        <span class="muted">
+                          {{ point.address }}{{ point.location ? '' : ' · sin ubicar' }}
+                        </span>
+                      </mat-checkbox>
+                    </li>
+                  } @empty {
+                    @if (unrouted.hasValue()) {
+                      <li class="muted empty">No hay puntos sin ruta que coincidan.</li>
+                    }
+                  }
+                </ul>
+                @if (candidates().length > maxCandidates) {
+                  <p class="muted">
+                    Se muestran {{ maxCandidates }} de {{ candidates().length }}. Usa el buscador o
+                    el rectángulo para los demás.
+                  </p>
+                }
+                <div class="actions">
+                  <button mat-button type="button" (click)="closeMode()">Cancelar</button>
+                  <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="chosen().size === 0 || busy()"
+                    (click)="addChosen()"
+                  >
+                    Agregar {{ chosen().size }} puntos
+                  </button>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
+          @case ('start') {
+            <mat-card appearance="outlined">
+              <mat-card-content>
+                <h2>Nombre e inicio del recorrido</h2>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Nombre</mat-label>
+                  <input
+                    matInput
+                    [maxLength]="maxName"
+                    [value]="newName()"
+                    (input)="newName.set($any($event.target).value)"
+                  />
+                </mat-form-field>
+                <p class="muted">
+                  El orden sugerido empieza en el inicio (por ejemplo, la oficina). Haz clic en el
+                  mapa o arrastra la marca roja. Sin inicio, empieza en el primer punto de la ruta.
+                </p>
+                <div class="row">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Latitud</mat-label>
+                    <input
+                      matInput
+                      inputmode="decimal"
+                      [value]="typedLatitude()"
+                      (input)="typedLatitude.set($any($event.target).value)"
+                    />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Longitud</mat-label>
+                    <input
+                      matInput
+                      inputmode="decimal"
+                      [value]="typedLongitude()"
+                      (input)="typedLongitude.set($any($event.target).value)"
+                    />
+                  </mat-form-field>
+                </div>
+                <div class="actions">
+                  <button mat-button type="button" (click)="showTyped()">Ver en el mapa</button>
+                  @if (draft()) {
+                    <button mat-button type="button" (click)="clearStart()">Quitar inicio</button>
+                  }
+                </div>
+                <div class="actions">
+                  <button mat-button type="button" (click)="closeMode()">Cancelar</button>
+                  <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="!newName().trim() || busy()"
+                    (click)="saveDetails()"
+                  >
+                    Guardar
+                  </button>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
+          @default {
+            @if (session.canOperateOrganization()) {
+              <div class="actions toolbar">
+                <button mat-stroked-button type="button" (click)="startAdding()">
+                  <mat-icon>add_location_alt</mat-icon>
+                  Agregar puntos
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="busy() || located() < 2"
+                  (click)="suggest()"
+                >
+                  <mat-icon>auto_fix_high</mat-icon>
+                  Sugerir orden
+                </button>
+              </div>
+            }
+
+            @if (suggestion(); as proposal) {
+              <p class="notice" role="status">
+                Orden sugerido por cercanía: el recorrido pasa de
+                {{ distance(proposal.metersBefore) }} a {{ distance(proposal.metersAfter) }}.
+                @if (proposal.unlocated > 0) {
+                  Los {{ proposal.unlocated }} puntos sin ubicación quedan al final.
+                }
+                Puedes ajustarlo antes de guardar.
+              </p>
+            }
+            @if (dirty()) {
+              <div class="pending" role="status">
+                <span>Orden sin guardar · {{ length() }}</span>
+                <div class="actions">
+                  <button mat-button type="button" (click)="discardOrder()">Descartar</button>
+                  <button mat-flat-button type="button" [disabled]="busy()" (click)="saveOrder()">
+                    Guardar orden
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (selected(); as current) {
+              <mat-card appearance="outlined" class="detail">
+                <mat-card-content>
+                  <strong>
+                    {{ current.sequence }}. {{ current.point.subscriberCode }} ·
+                    {{ current.point.subscriberName }}
+                  </strong>
+                  <div class="muted">
+                    {{ current.point.address }}
+                    {{ current.point.meterSerial ? ' · Medidor ' + current.point.meterSerial : '' }}
+                  </div>
+                  @if (!current.point.location) {
+                    <p class="warning">Sin ubicar: no se puede ordenar por cercanía.</p>
+                  }
+                  @if (session.canOperateOrganization()) {
+                    <div class="row">
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Mover a la posición</mat-label>
+                        <input
+                          matInput
+                          inputmode="numeric"
+                          [value]="position()"
+                          (input)="position.set($any($event.target).value)"
+                          (keyup.enter)="moveSelected()"
+                        />
+                      </mat-form-field>
+                      <button mat-stroked-button type="button" (click)="moveSelected()">
+                        Mover
+                      </button>
+                    </div>
+                    <div class="actions">
+                      <button
+                        mat-button
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="removeSelected()"
+                      >
+                        Quitar de la ruta
+                      </button>
+                    </div>
+                  }
+                </mat-card-content>
+              </mat-card>
+            }
+          }
+        }
+
+        <ol
+          class="list stops"
+          aria-label="Puntos de la ruta en orden de visita"
+          cdkDropList
+          [cdkDropListData]="points()"
+          [cdkDropListDisabled]="mode() !== 'order' || !session.canOperateOrganization()"
+          (cdkDropListDropped)="drop($event)"
+        >
+          @for (point of points(); track point.propertyId; let index = $index) {
+            <li cdkDrag [cdkDragData]="point">
+              <button
+                type="button"
+                class="item"
+                [class.active]="point.propertyId === selectedId()"
+                (click)="selectedId.set(point.propertyId)"
+              >
+                <span class="sequence">{{ index + 1 }}</span>
+                <span class="text">
+                  <strong>{{ point.subscriberCode }} · {{ point.subscriberName }}</strong>
+                  <span class="muted">{{ point.address }}</span>
+                </span>
+                @if (!point.location) {
+                  <mat-icon class="unlocated" aria-label="Sin ubicar">location_off</mat-icon>
+                }
+                @if (mode() === 'order' && session.canOperateOrganization()) {
+                  <mat-icon cdkDragHandle class="handle" aria-hidden="true"
+                    >drag_indicator</mat-icon
+                  >
+                }
+              </button>
+            </li>
+          } @empty {
+            <li class="muted empty">La ruta aún no tiene puntos. Usa «Agregar puntos».</li>
+          }
+        </ol>
+      </aside>
+
+      <div class="map">
+        <aq-geo-map
+          [points]="mapPoints()"
+          [selectedId]="selectedId()"
+          [path]="mode() === 'add' ? [] : path()"
+          [placing]="mode() === 'start'"
+          [draft]="draft()"
+          [selectingArea]="selectingArea()"
+          (pointSelected)="onPointSelected($event)"
+          (placed)="onPlaced($event)"
+          (areaSelected)="onArea($event)"
+        />
+        <div class="legend" aria-label="Leyenda">
+          <span><span class="dot" [style.background]="colors.stop"></span>Punto de la ruta</span>
+          <span><span class="dot" [style.background]="colors.start"></span>Inicio</span>
+          @if (mode() === 'add') {
+            <span><span class="dot" [style.background]="colors.candidate"></span>Sin ruta</span>
+            <span><span class="dot" [style.background]="colors.chosen"></span>Elegido</span>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</section>

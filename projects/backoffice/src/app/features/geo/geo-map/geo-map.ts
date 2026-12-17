@@ -26,6 +26,25 @@ export interface MapPoint {
   color: string;
   /** Texto al pasar el puntero. */
   label: string;
+  /** Texto corto dentro de la marca, p. ej. su número en la ruta. */
+  tag?: string;
+}
+
+/** Un rectángulo del mapa, en grados. */
+export interface MapArea {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+export function isInArea(point: LatLon, area: MapArea): boolean {
+  return (
+    point.latitude >= area.south &&
+    point.latitude <= area.north &&
+    point.longitude >= area.west &&
+    point.longitude <= area.east
+  );
 }
 
 /** Centro de Colombia, para cuando aún no hay puntos ubicados. */
@@ -46,7 +65,11 @@ const LEAFLET_CSS = 'leaflet.css';
   // Leaflet crea su propio DOM: los estilos de la marca de edición no pueden ir encapsulados
   encapsulation: ViewEncapsulation.None,
   template: `
-    <div #container class="aq-geo-map" [class.aq-geo-map--placing]="placing()"></div>
+    <div
+      #container
+      class="aq-geo-map"
+      [class.aq-geo-map--placing]="placing() || selectingArea()"
+    ></div>
     @if (failed()) {
       <p class="aq-geo-map__error" role="alert">No se pudo cargar el mapa. Revisa la conexión.</p>
     }
@@ -63,6 +86,19 @@ const LEAFLET_CSS = 'leaflet.css';
     }
     .aq-geo-map--placing {
       cursor: crosshair;
+    }
+    .aq-geo-map__tag {
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      color: #fff;
+      font: 600 11px/1 sans-serif;
+      box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+    }
+    .aq-geo-map__tag--selected {
+      border-color: #000;
+      box-shadow: 0 0 0 2px #fff;
     }
     .aq-geo-map__error {
       position: absolute;
@@ -94,9 +130,14 @@ export class GeoMap {
   readonly placing = input(false);
   /** Posición propuesta que aún no se guarda: se ve como una marca roja arrastrable. */
   readonly draft = input<LatLon | null>(null);
+  /** Recorrido a dibujar como una línea, en orden. */
+  readonly path = input<LatLon[]>([]);
+  /** Arrastrar sobre el mapa dibuja un rectángulo y emite el área en (areaSelected), en vez de mover el mapa. */
+  readonly selectingArea = input(false);
 
   readonly pointSelected = output<string>();
   readonly placed = output<LatLon>();
+  readonly areaSelected = output<MapArea>();
 
   protected readonly failed = signal(false);
   private readonly ready = signal(false);
@@ -104,6 +145,9 @@ export class GeoMap {
   private leaflet?: typeof Leaflet;
   private map?: Leaflet.Map;
   private layer?: Leaflet.LayerGroup;
+  private pathLine?: Leaflet.Polyline;
+  private areaStart?: Leaflet.LatLng;
+  private areaBox?: Leaflet.Rectangle;
   private draftMarker?: Leaflet.Marker;
   private fitted = false;
 
@@ -118,6 +162,16 @@ export class GeoMap {
     effect(() => {
       if (this.ready()) {
         this.drawDraft(this.draft());
+      }
+    });
+    effect(() => {
+      if (this.ready()) {
+        this.drawPath(this.path());
+      }
+    });
+    effect(() => {
+      if (this.ready()) {
+        this.toggleAreaSelection(this.selectingArea());
       }
     });
     effect(() => {
@@ -148,6 +202,9 @@ export class GeoMap {
           this.placed.emit({ latitude: event.latlng.lat, longitude: event.latlng.lng });
         }
       });
+      this.map.on('mousedown', (event: Leaflet.LeafletMouseEvent) => this.startArea(event));
+      this.map.on('mousemove', (event: Leaflet.LeafletMouseEvent) => this.growArea(event));
+      this.map.on('mouseup', () => this.finishArea());
       this.ready.set(true);
     } catch {
       this.failed.set(true);
@@ -172,6 +229,10 @@ export class GeoMap {
     this.layer.clearLayers();
     for (const point of points) {
       const selected = point.id === selectedId;
+      if (point.tag !== undefined) {
+        this.drawTagged(L, point, selected);
+        continue;
+      }
       L.circleMarker([point.latitude, point.longitude], {
         radius: selected ? 10 : 6,
         color: selected ? '#000' : '#fff',
@@ -191,6 +252,91 @@ export class GeoMap {
         maxZoom: 17,
       });
     }
+  }
+
+  /** Marca con texto (el número en la ruta). Más pesada que un círculo: solo para rutas, no para miles de puntos. */
+  private drawTagged(L: typeof Leaflet, point: MapPoint, selected: boolean): void {
+    const size = selected ? 26 : 20 + Math.max(0, (point.tag ?? '').length - 2) * 4;
+    const html = this.document.createElement('span');
+    html.textContent = point.tag ?? '';
+    L.marker([point.latitude, point.longitude], {
+      icon: L.divIcon({
+        className: 'aq-geo-map__tag' + (selected ? ' aq-geo-map__tag--selected' : ''),
+        html,
+        iconSize: [size, size],
+      }),
+      zIndexOffset: selected ? 1000 : 0,
+    })
+      .bindTooltip(point.label)
+      .on('click', () => this.pointSelected.emit(point.id))
+      .addTo(this.layer!)
+      .getElement()
+      ?.style.setProperty('background', point.color);
+  }
+
+  private drawPath(path: LatLon[]): void {
+    const L = this.leaflet;
+    if (!L || !this.map) {
+      return;
+    }
+    this.pathLine?.remove();
+    this.pathLine = undefined;
+    if (path.length > 1) {
+      this.pathLine = L.polyline(
+        path.map((point) => [point.latitude, point.longitude] as Leaflet.LatLngTuple),
+        { color: '#37474f', weight: 2, opacity: 0.7, dashArray: '4 6', interactive: false },
+      ).addTo(this.map);
+      this.pathLine.bringToBack();
+    }
+  }
+
+  private toggleAreaSelection(selecting: boolean): void {
+    if (selecting) {
+      this.map?.dragging.disable();
+    } else {
+      this.map?.dragging.enable();
+      this.areaBox?.remove();
+      this.areaBox = undefined;
+      this.areaStart = undefined;
+    }
+  }
+
+  private startArea(event: Leaflet.LeafletMouseEvent): void {
+    if (this.selectingArea()) {
+      this.areaStart = event.latlng;
+    }
+  }
+
+  private growArea(event: Leaflet.LeafletMouseEvent): void {
+    const L = this.leaflet;
+    if (!L || !this.map || !this.areaStart) {
+      return;
+    }
+    const bounds = L.latLngBounds(this.areaStart, event.latlng);
+    if (this.areaBox) {
+      this.areaBox.setBounds(bounds);
+    } else {
+      this.areaBox = L.rectangle(bounds, { color: '#1565c0', weight: 2, fillOpacity: 0.1 }).addTo(
+        this.map,
+      );
+    }
+  }
+
+  private finishArea(): void {
+    const box = this.areaBox;
+    this.areaStart = undefined;
+    this.areaBox = undefined;
+    if (!box) {
+      return;
+    }
+    const bounds = box.getBounds();
+    box.remove();
+    this.areaSelected.emit({
+      south: bounds.getSouth(),
+      west: bounds.getWest(),
+      north: bounds.getNorth(),
+      east: bounds.getEast(),
+    });
   }
 
   private drawDraft(draft: LatLon | null): void {

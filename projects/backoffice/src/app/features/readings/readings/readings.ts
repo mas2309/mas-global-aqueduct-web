@@ -25,7 +25,13 @@ import { Notifier } from '../../../core/ui/notifier';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/ui/confirm-dialog';
 import { saveFile } from '../../../shared/ui/save-file';
 import { GeoSettingsDialog } from '../../geo/geo-settings-dialog/geo-settings-dialog';
+import { GeoStatus } from '../../geo/geo-status';
 import { GeoSettings } from '../../geo/geo.models';
+import {
+  READING_ROUTES_URL,
+  ReadingRoute,
+  RouteStop,
+} from '../../geo/reading-routes/reading-routes.models';
 import { DeliveryDialog, DeliveryDialogData } from '../../invoices/delivery-dialog/delivery-dialog';
 import { Invoice } from '../../invoices/invoice.models';
 import { InvoicesApi } from '../../invoices/invoices-api';
@@ -68,6 +74,7 @@ export class Readings {
   private readonly dialog = inject(MatDialog);
   private readonly notifier = inject(Notifier);
   protected readonly session = inject(SessionStore);
+  protected readonly geo = inject(GeoStatus);
 
   private readonly organization = httpResource<Organization>(() => CURRENT_ORGANIZATION_URL);
   /** Servicios medidos que ofrece el prestador. */
@@ -104,12 +111,34 @@ export class Readings {
       : undefined;
   });
 
+  /** Con «Mapas y rutas» activo, la lista se puede ver por ruta de lectura y en su orden de visita. */
+  protected readonly readingRoutes = httpResource<ReadingRoute[]>(() =>
+    this.geo.enabled() ? READING_ROUTES_URL : undefined,
+  );
+  protected readonly readingRouteId = signal<string | null>(null);
+  private readonly routeStops = httpResource<RouteStop[]>(() => {
+    const id = this.readingRouteId();
+    return id && this.geo.enabled() ? `${READING_ROUTES_URL}/${id}/stops` : undefined;
+  });
+  /** Predio → posición en la ruta elegida; null si se ven todos. */
+  private readonly sequenceOf = computed(() =>
+    this.readingRouteId() && this.routeStops.hasValue()
+      ? new Map(this.routeStops.value().map((stop) => [stop.point.propertyId, stop.sequence]))
+      : null,
+  );
+
   protected readonly searchText = signal('');
   protected readonly onlyPending = signal(false);
   protected readonly entries = computed(() => {
     const text = this.searchText().trim().toLowerCase();
     const all = this.route.hasValue() ? this.route.value() : [];
-    return all.filter(
+    const sequence = this.sequenceOf();
+    const inRoute = sequence
+      ? all
+          .filter((entry) => sequence.has(entry.propertyId))
+          .sort((a, b) => sequence.get(a.propertyId)! - sequence.get(b.propertyId)!)
+      : all;
+    return inRoute.filter(
       (entry) =>
         (!this.onlyPending() || entry.reading === null) &&
         (!text ||

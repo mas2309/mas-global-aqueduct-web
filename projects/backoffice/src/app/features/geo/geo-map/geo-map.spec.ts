@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LatLon } from '../geo-utils';
 import { MAP_TILES, OPEN_STREET_MAP } from '../map-provider';
-import { GeoMap, MapPoint } from './geo-map';
+import { GeoMap, isInArea, MapArea, MapPoint } from './geo-map';
 
 @Component({
   imports: [GeoMap],
@@ -12,6 +12,9 @@ import { GeoMap, MapPoint } from './geo-map';
       [selectedId]="selectedId()"
       [placing]="placing()"
       [draft]="draft()"
+      [path]="path()"
+      [selectingArea]="selectingArea()"
+      (areaSelected)="areas.push($event)"
       (pointSelected)="selected.push($event)"
       (placed)="placed.push($event)"
     />
@@ -22,6 +25,9 @@ class Host {
   readonly selectedId = signal<string | null>(null);
   readonly placing = signal(false);
   readonly draft = signal<LatLon | null>(null);
+  readonly path = signal<LatLon[]>([]);
+  readonly selectingArea = signal(false);
+  readonly areas: MapArea[] = [];
   readonly selected: string[] = [];
   readonly placed: LatLon[] = [];
 }
@@ -100,5 +106,63 @@ describe('GeoMap', () => {
       .querySelector('path.leaflet-interactive')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(host.selected).toEqual(['p1']);
+  });
+
+  it('numera los puntos de una ruta y dibuja su recorrido', async () => {
+    TestBed.configureTestingModule({});
+    const fixture = TestBed.createComponent(Host);
+    const element: HTMLElement = fixture.nativeElement;
+    const host = fixture.componentInstance;
+    const pedro: MapPoint = { ...MARIA, id: 'p2', latitude: 4.931, tag: '2', label: 'Pedro' };
+    host.points.set([{ ...MARIA, tag: '1' }, pedro]);
+    host.path.set([MARIA, pedro]);
+    await waitForMap(element);
+
+    const tags = [...element.querySelectorAll<HTMLElement>('.aq-geo-map__tag')];
+    expect(tags.map((tag) => tag.textContent)).toEqual(['1', '2']);
+    expect(tags[0].style.background).not.toBe('');
+    // La línea del recorrido va en la capa de figuras (las marcas numeradas son HTML)
+    expect(element.querySelectorAll('.leaflet-overlay-pane path').length).toBe(1);
+
+    tags[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(host.selected).toEqual(['p2']);
+
+    host.path.set([]);
+    TestBed.tick();
+    expect(element.querySelectorAll('.leaflet-overlay-pane path').length).toBe(0);
+  });
+
+  it('en modo selección, arrastrar dibuja un rectángulo y emite el área', async () => {
+    TestBed.configureTestingModule({});
+    const fixture = TestBed.createComponent(Host);
+    const element: HTMLElement = fixture.nativeElement;
+    const host = fixture.componentInstance;
+    await waitForMap(element);
+    const container = element.querySelector<HTMLElement>('.leaflet-container')!;
+    const mouse = (type: string, x: number, y: number) =>
+      container.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }));
+
+    // Sin el modo, arrastrar mueve el mapa y no selecciona
+    mouse('mousedown', 10, 10);
+    mouse('mousemove', 60, 60);
+    mouse('mouseup', 60, 60);
+    expect(host.areas).toEqual([]);
+
+    host.selectingArea.set(true);
+    TestBed.tick();
+    mouse('mousedown', 10, 10);
+    mouse('mousemove', 60, 60);
+    mouse('mouseup', 60, 60);
+    expect(host.areas.length).toBe(1);
+    const [area] = host.areas;
+    expect(area.north).toBeGreaterThan(area.south);
+    expect(area.east).toBeGreaterThan(area.west);
+  });
+
+  it('isInArea incluye los bordes', () => {
+    const area: MapArea = { south: 4, west: -74, north: 5, east: -73 };
+    expect(isInArea({ latitude: 4, longitude: -73.5 }, area)).toBe(true);
+    expect(isInArea({ latitude: 5.1, longitude: -73.5 }, area)).toBe(false);
+    expect(isInArea({ latitude: 4.5, longitude: -72.9 }, area)).toBe(false);
   });
 });

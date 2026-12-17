@@ -36,6 +36,7 @@ import {
   SERVICE_POINTS_URL,
   ServicePoint,
 } from '../geo.models';
+import { matchesQuery } from '../service-point-search';
 
 /** Colores de los puntos por cómo se ubicaron; la leyenda de la pantalla usa los mismos. */
 export const POINT_COLORS = {
@@ -102,11 +103,8 @@ export class ServicePointsMap {
   protected readonly located = computed(() => this.all().filter((point) => point.location).length);
 
   protected readonly filtered = computed(() => {
-    const words = normalize(this.query()).split(/\s+/).filter(Boolean);
     return this.all().filter(
-      (point) =>
-        (!this.onlyMissing() || !point.location) &&
-        words.every((word) => searchableText(point).includes(word)),
+      (point) => (!this.onlyMissing() || !point.location) && matchesQuery(point, this.query()),
     );
   });
   protected readonly listed = computed(() => this.filtered().slice(0, MAX_LISTED));
@@ -281,27 +279,4 @@ export class ServicePointsMap {
     this.typedLatitude.set(rounded ? String(rounded.latitude) : '');
     this.typedLongitude.set(rounded ? String(rounded.longitude) : '');
   }
-}
-
-function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
-function searchableText(point: ServicePoint): string {
-  return normalize(
-    [
-      point.subscriberCode,
-      point.subscriberName,
-      point.address,
-      point.sector,
-      point.meterSerial,
-      point.legacyCode,
-      point.propertyCode,
-    ]
-      .filter((value) => value !== null && value !== undefined)
-      .join(' '),
-  );
 }
