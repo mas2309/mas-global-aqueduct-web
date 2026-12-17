@@ -13,6 +13,7 @@ import {
 import { access, authResponse, organization } from '../../../../testing/fixtures';
 import { click, PageTestContext, settle, setUpPage, textOf } from '../../../../testing/setup';
 import { OrganizationRole } from '../../../core/auth/auth.models';
+import { GeoSettingsDialog } from '../../geo/geo-settings-dialog/geo-settings-dialog';
 import { Invoice } from '../../invoices/invoice.models';
 import { ServiceType } from '../../organizations/organization.models';
 import { CURRENT_ORGANIZATION_URL } from '../../subscribers/subscribers-api';
@@ -258,6 +259,28 @@ describe('Readings', () => {
 
     expect(textOf(element)).toContain('Pídele al administrador del prestador que lo abra');
     expect(element.querySelector('.state button')).toBeNull();
+    expect(textOf(element)).not.toContain('Mapas y rutas');
+  });
+
+  it('el administrador activa o apaga los mapas y rutas desde aquí', async () => {
+    await open([]);
+    const dialog = TestBed.inject(MatDialog);
+    const openDialog = vi.spyOn(dialog, 'open');
+    dialogResult = {
+      enabled: true,
+      trackRuns: false,
+      requireMeterPhoto: true,
+      minAccuracyMeters: 10,
+    };
+
+    const button = Array.from(element.querySelectorAll<HTMLButtonElement>('header button')).find(
+      (item) => textOf(item).includes('Mapas y rutas'),
+    );
+    button?.click();
+    await settle();
+
+    expect(openDialog.mock.calls[0][0]).toBe(GeoSettingsDialog);
+    expect(document.body.textContent).toContain('Mapas y rutas activados');
   });
 
   it('cierra el periodo avisando cuántos medidores faltan', async () => {
