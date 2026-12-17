@@ -24,6 +24,8 @@ import { SERVICE_LABELS } from '../../../core/i18n/labels';
 import { Notifier } from '../../../core/ui/notifier';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/ui/confirm-dialog';
 import { saveFile } from '../../../shared/ui/save-file';
+import { GeoSettingsDialog } from '../../geo/geo-settings-dialog/geo-settings-dialog';
+import { GeoSettings } from '../../geo/geo.models';
 import { DeliveryDialog, DeliveryDialogData } from '../../invoices/delivery-dialog/delivery-dialog';
 import { Invoice } from '../../invoices/invoice.models';
 import { InvoicesApi } from '../../invoices/invoices-api';
@@ -188,6 +190,19 @@ export class Readings {
 
   protected nextLabel(period: BillingPeriod): string {
     return periodLabel(nextPeriod(period));
+  }
+
+  /** Activa o apaga la georreferenciación y las rutas de lectura del prestador. */
+  protected openGeoSettings(): void {
+    this.dialog
+      .open<GeoSettingsDialog, void, GeoSettings>(GeoSettingsDialog, { width: '480px' })
+      .afterClosed()
+      .pipe(filter((saved) => saved !== undefined))
+      .subscribe((saved) =>
+        this.notifier.success(
+          saved.enabled ? 'Mapas y rutas activados' : 'Mapas y rutas desactivados',
+        ),
+      );
   }
 
   /** El primer periodo se elige; los demás siguen al anterior y conservan su periodicidad. */
