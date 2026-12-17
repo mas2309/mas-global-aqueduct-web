@@ -121,6 +121,19 @@ describe('ServicePointsMap', () => {
     return found;
   }
 
+  it('ofrece importar coordenadas solo al administrador', async () => {
+    await open('ORG_ADMIN');
+    const link = [...element.querySelectorAll('a')].find((anchor) =>
+      textOf(anchor).includes('Importar coordenadas'),
+    );
+    expect(link?.getAttribute('href')).toBe('/mapa/importar');
+  });
+
+  it('no ofrece importar coordenadas al operador', async () => {
+    await open();
+    expect(textOf(element)).not.toContain('Importar coordenadas');
+  });
+
   it('resume cuántos están ubicados y pone en el mapa solo los ubicados', async () => {
     await open();
 

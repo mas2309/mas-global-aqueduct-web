@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../../core/auth/session-store';
 import { Notifier } from '../../../core/ui/notifier';
 import { GeoMap, MapPoint } from '../geo-map/geo-map';
@@ -64,6 +65,7 @@ const MAX_LISTED = 200;
     MatInputModule,
     MatProgressBarModule,
     MatSlideToggleModule,
+    RouterLink,
   ],
   templateUrl: './service-points-map.html',
   styleUrl: './service-points-map.scss',
