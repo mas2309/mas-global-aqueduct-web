@@ -84,6 +84,18 @@
         </mat-form-field>
       }
 
+      @if (geo.enabled() && readingRoutes.hasValue() && readingRoutes.value().length > 0) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reading-route">
+          <mat-label>Ruta</mat-label>
+          <mat-select [ngModel]="readingRouteId()" (ngModelChange)="readingRouteId.set($event)">
+            <mat-option [value]="null">Todas, por código</mat-option>
+            @for (option of readingRoutes.value(); track option.id) {
+              <mat-option [value]="option.id">{{ option.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
         <mat-label>Buscar por nombre, código, sector o medidor</mat-label>
         <input

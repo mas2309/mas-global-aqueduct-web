@@ -1,4 +1,4 @@
-import { WritableSignal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
@@ -14,6 +14,8 @@ import { access, authResponse, organization } from '../../../../testing/fixtures
 import { click, PageTestContext, settle, setUpPage, textOf } from '../../../../testing/setup';
 import { OrganizationRole } from '../../../core/auth/auth.models';
 import { GeoSettingsDialog } from '../../geo/geo-settings-dialog/geo-settings-dialog';
+import { GeoStatus } from '../../geo/geo-status';
+import { READING_ROUTES_URL } from '../../geo/reading-routes/reading-routes.models';
 import { Invoice } from '../../invoices/invoice.models';
 import { ServiceType } from '../../organizations/organization.models';
 import { CURRENT_ORGANIZATION_URL } from '../../subscribers/subscribers-api';
@@ -44,6 +46,7 @@ interface Actions {
   onChanged: (entry: RouteEntry, reading: Reading | null) => void;
   searchText: WritableSignal<string>;
   onlyPending: WritableSignal<boolean>;
+  readingRouteId: WritableSignal<string | null>;
 }
 
 describe('Readings', () => {
@@ -64,6 +67,8 @@ describe('Readings', () => {
       services?: ServiceType[];
       tariffs?: Tariff[];
       invoices?: Invoice[];
+      /** El prestador activó «Mapas y rutas». */
+      geo?: boolean;
     } = {},
   ): Promise<void> {
     dialogResult = true;
@@ -71,6 +76,10 @@ describe('Readings', () => {
       session: authResponse({ organization: access({ role: options.role ?? 'ORG_ADMIN' }) }),
       providers: [
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(dialogResult) }) } },
+        {
+          provide: GeoStatus,
+          useValue: { enabled: signal(options.geo ?? false), reload: vi.fn() },
+        },
       ],
     });
     fixture = TestBed.createComponent(Readings);
@@ -123,6 +132,44 @@ describe('Readings', () => {
     expect(text).toContain('Pedro Rojas');
     expect(text).toContain('Cerrar Octubre 2026');
     expect(element.querySelectorAll('aq-reading-row input').length).toBeGreaterThan(0);
+  });
+
+  it('con mapas y rutas, muestra solo la ruta elegida en su orden de visita', async () => {
+    await open([period()], [pending, read], { geo: true });
+    context.http
+      .expectOne(READING_ROUTES_URL)
+      .flush([
+        {
+          id: 'r1',
+          name: 'R01 Centro',
+          startLatitude: null,
+          startLongitude: null,
+          stops: 2,
+          located: 2,
+        },
+      ]);
+    await settle();
+    const names = () =>
+      [...element.querySelectorAll('aq-reading-row')].map((row) =>
+        textOf(row as HTMLElement).includes('Pedro') ? 'Pedro' : 'María',
+      );
+    expect(names()).toEqual(['María', 'Pedro']);
+
+    actions.readingRouteId.set('r1');
+    await settle();
+    // En la ruta, Pedro va primero; un predio de otra ruta no aparece
+    context.http.expectOne(`${READING_ROUTES_URL}/r1/stops`).flush([
+      { sequence: 1, point: { propertyId: OTHER_PROPERTY } },
+      { sequence: 2, point: { propertyId: pending.propertyId } },
+    ]);
+    await settle();
+    expect(names()).toEqual(['Pedro', 'María']);
+  });
+
+  it('sin mapas y rutas no ofrece el filtro por ruta', async () => {
+    await open([period()]);
+    expect(textOf(element)).not.toContain('Todas, por código');
+    context.http.expectNone(READING_ROUTES_URL);
   });
 
   it('descarga todas las facturas del periodo en un PDF', async () => {

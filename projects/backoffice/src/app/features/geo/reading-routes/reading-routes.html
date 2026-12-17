@@ -1,0 +1,189 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Rutas de lectura</h1>
+      @if (routes.hasValue()) {
+        <span class="muted">
+          {{ routes.value().length }} rutas · {{ totalStops() }} puntos con ruta
+          @if (unrouted.hasValue()) {
+            · {{ unroutedCount() }} sin ruta
+          }
+        </span>
+      }
+    </div>
+    <a mat-button routerLink="/mapa">
+      <mat-icon>location_on</mat-icon>
+      Mapa de puntos
+    </a>
+  </header>
+
+  @if (routes.isLoading() && !routes.hasValue()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando rutas" />
+  }
+
+  @if (routes.error()) {
+    <div class="state" role="alert">
+      <p>No pudimos cargar las rutas.</p>
+      <button mat-stroked-button (click)="routes.reload()">Reintentar</button>
+    </div>
+  } @else if (routes.hasValue()) {
+    @if (unroutedCount() > 0) {
+      <p class="notice" role="status">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        {{ unroutedCount() }} puntos no están en ninguna ruta (por ejemplo, suscriptores nuevos).
+        Ábrelos desde una ruta con «Agregar puntos».
+      </p>
+    }
+
+    @if (routes.value().length === 0) {
+      <div class="state">
+        <mat-icon aria-hidden="true">route</mat-icon>
+        <p>Aún no hay rutas de lectura.</p>
+        <p class="muted">
+          Crea la primera o carga el libro de ruta que ya usan, con la ruta y el orden de cada
+          predio.
+        </p>
+      </div>
+    } @else {
+      <table class="routes">
+        <thead>
+          <tr>
+            <th scope="col">Ruta</th>
+            <th scope="col" class="number">Puntos</th>
+            <th scope="col" class="number">Con ubicación</th>
+            <th scope="col">Inicio</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (route of routes.value(); track route.id) {
+            <tr>
+              <td>
+                <a [routerLink]="['/rutas', route.id]">{{ route.name }}</a>
+              </td>
+              <td class="number">{{ route.stops }}</td>
+              <td class="number">
+                {{ route.located }}
+                <span class="muted">({{ percentLocated(route) | number: '1.0-0' }} %)</span>
+              </td>
+              <td>
+                @if (route.startLatitude !== null) {
+                  Fijado
+                } @else {
+                  <span class="muted">Primer punto</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (session.canOperateOrganization()) {
+      <div class="tools">
+        <mat-card appearance="outlined">
+          <mat-card-content>
+            <h2>Nueva ruta</h2>
+            <div class="row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Nombre</mat-label>
+                <input
+                  matInput
+                  [maxLength]="maxName"
+                  [value]="newName()"
+                  (input)="newName.set($any($event.target).value)"
+                  (keyup.enter)="create()"
+                  placeholder="R04 Vereda Tominé"
+                />
+              </mat-form-field>
+              <button
+                mat-flat-button
+                type="button"
+                [disabled]="!newName().trim() || creating()"
+                (click)="create()"
+              >
+                Crear
+              </button>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card appearance="outlined">
+          <mat-card-content>
+            <h2>Cargar libro de ruta</h2>
+            <p class="muted">
+              CSV o Excel con las columnas <strong>ruta</strong>, el dato del predio (medidor,
+              código anterior, NUIU o código del suscriptor) y <strong>secuencia</strong>. Sin
+              secuencia se toma el orden de las filas. Cada ruta del archivo queda con exactamente
+              esos puntos; las que no existen se crean.
+            </p>
+            <input
+              #picker
+              type="file"
+              accept=".csv,.xlsx,.xls,text/csv"
+              class="cdk-visually-hidden"
+              aria-label="Libro de ruta"
+              (change)="chooseFile($event)"
+            />
+            <button mat-stroked-button [disabled]="busy()" (click)="picker.click()">
+              <mat-icon>upload_file</mat-icon>
+              Elegir archivo
+            </button>
+            @if (busy()) {
+              <mat-progress-bar mode="indeterminate" aria-label="Revisando el archivo" />
+            }
+
+            @if (review(); as result) {
+              <div class="review">
+                <p>
+                  {{ file()?.name }}: {{ result.rows }} filas, cada predio encontrado por su
+                  {{ keyLabels[result.key] }}.
+                </p>
+                <ul class="book-routes">
+                  @for (route of result.routes; track route.name) {
+                    <li>
+                      {{ route.name }}: {{ route.stops }} puntos
+                      @if (route.created) {
+                        <span class="badge">nueva</span>
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (result.problems.length > 0) {
+                  <p class="warning" role="alert">
+                    {{ result.problems.length }} filas por corregir. No se cargó nada: corrige el
+                    archivo y vuelve a elegirlo.
+                  </p>
+                  <ul class="problems">
+                    @for (problem of result.problems.slice(0, shownProblems); track $index) {
+                      <li>
+                        Línea {{ problem.line }}
+                        @if (problem.key) {
+                          ({{ problem.key }})
+                        }
+                        : {{ problem.message }}
+                      </li>
+                    }
+                  </ul>
+                  @if (result.problems.length > shownProblems) {
+                    <p class="muted">y {{ result.problems.length - shownProblems }} más.</p>
+                  }
+                }
+                <div class="actions">
+                  <button mat-button type="button" (click)="discard()">Descartar</button>
+                  <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="busy() || result.problems.length > 0"
+                    (click)="load()"
+                  >
+                    Cargar {{ result.routes.length }} rutas
+                  </button>
+                </div>
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      </div>
+    }
+  }
+</section>

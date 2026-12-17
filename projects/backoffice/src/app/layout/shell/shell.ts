@@ -76,6 +76,7 @@ export class Shell {
       // Solo si el prestador activó «Mapas y rutas» (en Lecturas)
       if (this.geo.enabled()) {
         items.push({ path: '/mapa', label: 'Mapa de puntos', icon: 'location_on' });
+        items.push({ path: '/rutas', label: 'Rutas de lectura', icon: 'route' });
       }
       if (this.session.canCollect()) {
         items.push({ path: '/recaudo', label: 'Recaudo', icon: 'point_of_sale' });

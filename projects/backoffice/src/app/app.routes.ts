@@ -133,6 +133,20 @@ export const routes: Routes = [
               ),
           },
           {
+            path: 'rutas',
+            title: 'Rutas de lectura · MAS Acueductos',
+            canActivate: [organizationGuard, geoGuard],
+            loadComponent: () =>
+              import('./features/geo/reading-routes/reading-routes').then((m) => m.ReadingRoutes),
+          },
+          {
+            path: 'rutas/:id',
+            title: 'Ruta de lectura · MAS Acueductos',
+            canActivate: [organizationGuard, geoGuard],
+            loadComponent: () =>
+              import('./features/geo/route-detail/route-detail').then((m) => m.RouteDetail),
+          },
+          {
             path: 'facturas',
             title: 'Facturas · MAS Acueductos',
             canActivate: [organizationGuard],

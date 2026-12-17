@@ -130,12 +130,12 @@ describe('Shell', () => {
     );
   });
 
-  it('el mapa de puntos solo aparece si el prestador activó los mapas', async () => {
+  it('el mapa de puntos y las rutas solo aparecen si el prestador activó los mapas', async () => {
     context = setUpPage();
     const basic = await render();
-    expect(textOf(basic.nativeElement.querySelector('mat-nav-list'))).not.toContain(
-      'Mapa de puntos',
-    );
+    const basicMenu = textOf(basic.nativeElement.querySelector('mat-nav-list'));
+    expect(basicMenu).not.toContain('Mapa de puntos');
+    expect(basicMenu).not.toContain('Rutas de lectura');
     answerProfile();
     context.http.verify();
 
@@ -145,7 +145,9 @@ describe('Shell', () => {
     await settle();
     answerProfile('NONE', false, false, true);
     await settle();
-    expect(textOf(fixture.nativeElement.querySelector('mat-nav-list'))).toContain('Mapa de puntos');
+    const menu = textOf(fixture.nativeElement.querySelector('mat-nav-list'));
+    expect(menu).toContain('Mapa de puntos');
+    expect(menu).toContain('Rutas de lectura');
   });
 
   it('sin marco pero reportando al SUI muestra los archivos', async () => {
