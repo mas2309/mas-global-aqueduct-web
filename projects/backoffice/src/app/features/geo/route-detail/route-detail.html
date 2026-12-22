@@ -15,6 +15,10 @@
     </div>
     @if (mode() === 'order') {
       <div class="actions">
+        <a mat-button [routerLink]="['/rutas', id(), 'recorridos']">
+          <mat-icon>route</mat-icon>
+          Recorridos
+        </a>
         <button mat-button type="button" [disabled]="!stops.hasValue()" (click)="exportBook()">
           <mat-icon>download</mat-icon>
           Exportar libro de ruta

@@ -41,6 +41,11 @@ export interface RouteSuggestion {
   metersBefore: number;
   metersAfter: number;
   unlocated: number;
+  /** De dónde sale el orden: por cercanía o del último recorrido (KAN-34). */
+  basedOn?: 'NEARBY' | 'LAST_RUN' | 'LAST_RUN_IMPROVED';
+  /** El recorrido del que sale el orden; null si es por cercanía. */
+  basedOnRunId?: string | null;
+  basedOnRunStartedAt?: string | null;
 }
 
 export type BookKey = 'METER' | 'LEGACY_CODE' | 'PROPERTY_CODE' | 'SUBSCRIBER_CODE';
