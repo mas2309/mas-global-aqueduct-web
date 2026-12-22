@@ -1,0 +1,152 @@
+.back {
+  margin-left: -12px;
+}
+.period {
+  min-width: 200px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  h2 {
+    margin: 0 0 8px;
+    font-size: 1.125rem;
+  }
+}
+.map {
+  position: sticky;
+  top: 16px;
+}
+aq-geo-map {
+  height: calc(100vh - 220px);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.line {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+  &.dashed {
+    background: repeating-linear-gradient(90deg, #37474f 0 4px, transparent 4px 8px);
+  }
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.toolbar {
+  justify-content: flex-start;
+}
+.pending {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  p {
+    margin: 0 0 8px;
+  }
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 16px;
+  margin: 0 0 8px;
+  dt {
+    font-size: 0.75rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+  dd {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 500;
+  }
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+}
+.runs li {
+  padding: 0;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--mat-sys-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:hover,
+  &.active {
+    background: var(--mat-sys-surface-container-high);
+  }
+}
+.visits .flagged {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  border-radius: 4px;
+}
+.sequence {
+  min-width: 28px;
+  font-weight: 500;
+  text-align: right;
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+}
+.flagged .muted {
+  color: inherit;
+}
+.empty {
+  padding: 8px;
+}
+.state {
+  padding: 32px 0;
+  text-align: center;
+}

@@ -19,6 +19,9 @@ import { LatLon } from '../geo-utils';
 import { MAP_TILES } from '../map-provider';
 
 /** Un punto en el mapa; el color lo decide la pantalla (por fuente, precisión…). */
+/** Color del camino recorrido; la leyenda de los recorridos usa el mismo. */
+export const TRACK_COLOR = '#d84315';
+
 export interface MapPoint {
   id: string;
   latitude: number;
@@ -132,6 +135,8 @@ export class GeoMap {
   readonly draft = input<LatLon | null>(null);
   /** Recorrido a dibujar como una línea, en orden. */
   readonly path = input<LatLon[]>([]);
+  /** Un camino recorrido de verdad (el registrado por la app), en línea continua sobre el de [path]. */
+  readonly track = input<LatLon[]>([]);
   /** Arrastrar sobre el mapa dibuja un rectángulo y emite el área en (areaSelected), en vez de mover el mapa. */
   readonly selectingArea = input(false);
 
@@ -146,6 +151,7 @@ export class GeoMap {
   private map?: Leaflet.Map;
   private layer?: Leaflet.LayerGroup;
   private pathLine?: Leaflet.Polyline;
+  private trackLine?: Leaflet.Polyline;
   private areaStart?: Leaflet.LatLng;
   private areaBox?: Leaflet.Rectangle;
   private draftMarker?: Leaflet.Marker;
@@ -167,6 +173,11 @@ export class GeoMap {
     effect(() => {
       if (this.ready()) {
         this.drawPath(this.path());
+      }
+    });
+    effect(() => {
+      if (this.ready()) {
+        this.drawTrack(this.track());
       }
     });
     effect(() => {
@@ -287,6 +298,21 @@ export class GeoMap {
         { color: '#37474f', weight: 2, opacity: 0.7, dashArray: '4 6', interactive: false },
       ).addTo(this.map);
       this.pathLine.bringToBack();
+    }
+  }
+
+  private drawTrack(track: LatLon[]): void {
+    const L = this.leaflet;
+    if (!L || !this.map) {
+      return;
+    }
+    this.trackLine?.remove();
+    this.trackLine = undefined;
+    if (track.length > 1) {
+      this.trackLine = L.polyline(
+        track.map((point) => [point.latitude, point.longitude] as Leaflet.LatLngTuple),
+        { color: TRACK_COLOR, weight: 3, opacity: 0.8, interactive: false },
+      ).addTo(this.map);
     }
   }
 

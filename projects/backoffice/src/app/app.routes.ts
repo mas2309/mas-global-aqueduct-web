@@ -147,6 +147,13 @@ export const routes: Routes = [
               import('./features/geo/route-detail/route-detail').then((m) => m.RouteDetail),
           },
           {
+            path: 'rutas/:id/recorridos',
+            title: 'Recorridos de la ruta · MAS Acueductos',
+            canActivate: [organizationGuard, geoGuard],
+            loadComponent: () =>
+              import('./features/geo/route-runs/route-runs').then((m) => m.RouteRuns),
+          },
+          {
             path: 'facturas',
             title: 'Facturas · MAS Acueductos',
             canActivate: [organizationGuard],

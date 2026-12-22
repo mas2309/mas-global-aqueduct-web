@@ -1,0 +1,231 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <a mat-button [routerLink]="['/rutas', id()]" class="back">
+        <mat-icon>arrow_back</mat-icon>
+        {{ route.hasValue() ? route.value().name : 'Ruta' }}
+      </a>
+      <h1>Recorridos</h1>
+      <span class="muted">
+        Por dónde pasó el operario con la ruta iniciada en la app, sobre el orden planeado. Se
+        guardan 13 meses.
+      </span>
+    </div>
+    @if (periodOptions().length > 0) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="period">
+        <mat-label>Periodo</mat-label>
+        <mat-select [value]="periodId()" (selectionChange)="selectPeriod($event.value)">
+          <mat-option value="">Todos</mat-option>
+          @for (period of periodOptions(); track period.id) {
+            <mat-option [value]="period.id">{{ period.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </header>
+
+  @if (runs.isLoading() && !runs.hasValue()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando los recorridos" />
+  }
+
+  @if (runs.error()) {
+    <div class="state" role="alert">
+      <p>No pudimos cargar los recorridos.</p>
+      <button mat-stroked-button type="button" (click)="runs.reload()">Reintentar</button>
+    </div>
+  } @else if (runs.hasValue() && filteredRuns().length === 0) {
+    <div class="state">
+      <p>Aún no hay recorridos de esta ruta.</p>
+      <p class="muted">
+        Se registran desde la app cuando el operario toca «Iniciar ruta», con «Registrar el
+        recorrido» activo en Mapas y rutas.
+      </p>
+    </div>
+  } @else if (runs.hasValue()) {
+    <div class="layout">
+      <aside class="side">
+        <ul class="list runs" aria-label="Recorridos">
+          @for (run of filteredRuns(); track run.id) {
+            <li>
+              <button
+                type="button"
+                class="item"
+                [class.active]="run.id === selectedRunId()"
+                (click)="selectRun(run.id)"
+              >
+                <strong>{{ run.startedAt | date: 'd MMM y, h:mm a' }}</strong>
+                <span class="muted">
+                  {{ operatorName(run) }} · {{ run.readings }} lecturas
+                  {{ run.finishedAt ? '' : ' · sin terminar' }}
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (detail.isLoading() && !detail.hasValue()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Cargando el recorrido" />
+        }
+        @if (detail.hasValue()) {
+          @let data = detail.value();
+          <mat-card appearance="outlined">
+            <mat-card-content>
+              <h2>Comparación</h2>
+              <dl class="metrics">
+                <div>
+                  <dt>Recorrido real</dt>
+                  <dd>{{ distance(data.trackMeters) }}</dd>
+                </div>
+                <div>
+                  <dt>Planeado</dt>
+                  <dd>{{ distance(data.plannedMeters) }}</dd>
+                </div>
+                <div>
+                  <dt>Duración</dt>
+                  <dd>{{ duration(data.durationMinutes) }}</dd>
+                </div>
+                <div>
+                  <dt>Lecturas por hora</dt>
+                  <dd>{{ data.readingsPerHour }}</dd>
+                </div>
+                <div>
+                  <dt>Sin lectura</dt>
+                  <dd>{{ data.notVisited.length }} de {{ data.planned.length }}</dd>
+                </div>
+                <div>
+                  <dt>Fuera de orden</dt>
+                  <dd>{{ data.outOfOrder }}</dd>
+                </div>
+                <div>
+                  <dt>Lejos de su punto</dt>
+                  <dd>{{ data.farReadings }}</dd>
+                </div>
+              </dl>
+              <p class="muted">
+                Distancias en línea recta. «Lejos» es a más de {{ data.farMeters }} m del punto
+                registrado.
+              </p>
+            </mat-card-content>
+          </mat-card>
+
+          @if (session.canOperateOrganization() && data.visits.length > 0) {
+            <div class="actions toolbar">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="busy()"
+                (click)="suggest('LAST_RUN')"
+              >
+                <mat-icon>timeline</mat-icon>
+                Usar el orden real
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="busy()"
+                (click)="suggest('LAST_RUN_IMPROVED')"
+              >
+                <mat-icon>auto_fix_high</mat-icon>
+                Sugerir mezclando
+              </button>
+            </div>
+          }
+
+          @if (preview(); as proposal) {
+            <div class="pending" role="status">
+              <p>
+                {{
+                  proposal.basedOn === 'LAST_RUN_IMPROVED'
+                    ? 'El orden del último recorrido, acortado donde se puede'
+                    : 'El orden en que se leyó en el último recorrido'
+                }}
+                @if (proposal.basedOnRunStartedAt) {
+                  ({{ proposal.basedOnRunStartedAt | date: 'd MMM y' }})
+                }
+                : la ruta pasa de {{ distance(proposal.metersBefore) }} a
+                {{ distance(proposal.metersAfter) }}. Los no leídos quedan después, en su orden.
+              </p>
+              <div class="actions">
+                <button mat-button type="button" (click)="preview.set(null)">Descartar</button>
+                <button mat-flat-button type="button" [disabled]="busy()" (click)="applyPreview()">
+                  Aplicar orden
+                </button>
+              </div>
+            </div>
+          }
+
+          <h2>Lecturas en el orden en que se tomaron</h2>
+          <ol class="list visits" aria-label="Lecturas del recorrido">
+            @for (visit of data.visits; track visit.propertyId) {
+              <li [class.flagged]="visit.far || visit.outOfOrder">
+                <span class="sequence">{{ visit.order }}</span>
+                <span class="text">
+                  <strong>{{ nameOf(visit.propertyId) }}</strong>
+                  <span class="muted">
+                    {{ visit.at | date: 'h:mm a' }}
+                    {{ visit.plannedSequence ? ' · planeado ' + visit.plannedSequence : '' }}
+                    {{ visitNote(visit) }}
+                  </span>
+                </span>
+              </li>
+            } @empty {
+              <li class="muted empty">Este recorrido no tiene lecturas.</li>
+            }
+          </ol>
+        }
+
+        @if (corrections().length > 0) {
+          <mat-card appearance="outlined" class="corrections">
+            <mat-card-content>
+              <h2>Ubicaciones a revisar</h2>
+              <p class="muted">
+                En los últimos recorridos estas lecturas se tomaron siempre en el mismo lugar, lejos
+                del punto registrado. Puede que el punto esté mal ubicado.
+              </p>
+              <ul class="list">
+                @for (correction of corrections(); track correction.propertyId) {
+                  <li>
+                    <span class="text">
+                      <strong>{{ nameOf(correction.propertyId) }}</strong>
+                      <span class="muted">
+                        A {{ distance(correction.meters) }} en {{ correction.runs }} recorridos
+                      </span>
+                    </span>
+                    @if (session.canOperateOrganization()) {
+                      <button
+                        mat-button
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="applyCorrection(correction)"
+                      >
+                        Mover el punto ahí
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            </mat-card-content>
+          </mat-card>
+        }
+      </aside>
+
+      <div class="map">
+        <aq-geo-map [points]="mapPoints()" [path]="plannedPath()" [track]="track()" />
+        <div class="legend" aria-label="Leyenda">
+          <span><span class="line" [style.background]="colors.track"></span>Recorrido real</span>
+          <span
+            ><span class="line dashed"></span
+            >{{ preview() ? 'Orden propuesto' : 'Orden planeado' }}</span
+          >
+          <span><span class="dot" [style.background]="colors.planned"></span>Punto de la ruta</span>
+          <span><span class="dot" [style.background]="colors.notVisited"></span>Sin lectura</span>
+          <span><span class="dot" [style.background]="colors.reading"></span>Lectura</span>
+          <span
+            ><span class="dot" [style.background]="colors.outOfOrder"></span>Fuera de orden</span
+          >
+          <span><span class="dot" [style.background]="colors.far"></span>Lejos de su punto</span>
+        </div>
+      </div>
+    </div>
+  }
+</section>
