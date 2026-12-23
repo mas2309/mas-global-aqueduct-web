@@ -135,4 +135,64 @@ describe('RegulatoryProfilePage', () => {
     expect(rules.contributionFloors.industrial).toBe(30);
     expect(rules.invoiceDiscountsAllowed).toBe(false);
   });
+  it('con pequeños prestadores no envía sin altitud ni suscriptores y dice qué falta', async () => {
+    const page = await open();
+
+    page['form'].controls.framework.setValue('SMALL_PROVIDERS');
+    page['form'].controls.census.controls.waterSubscribers.setValue(3000);
+    page['submit']();
+    await settle();
+
+    // Sin request: el servidor solo devolvería un mensaje genérico
+    context.http.expectNone(PROFILE_URL);
+    expect(document.body.textContent).toContain(
+      'Falta la altitud del municipio, los suscriptores de alcantarillado (0 si no presta el servicio).',
+    );
+    expect(textOf(element)).toContain('Obligatorio: 0 si no presta alcantarillado');
+  });
+
+  it('avisa que más de 5.000 suscriptores urbanos corresponden a la CRA 688', async () => {
+    const page = await open();
+
+    page['form'].controls.framework.setValue('SMALL_PROVIDERS');
+    page['form'].controls.altitudeBand.setValue('BETWEEN_1000_AND_2000');
+    page['form'].controls.census.patchValue({ waterSubscribers: 6000, sewerageSubscribers: 0 });
+    page['submit']();
+    await settle();
+
+    context.http.expectNone(PROFILE_URL);
+    expect(document.body.textContent).toContain('«Más de 5.000 suscriptores (CRA 688)»');
+  });
+
+  it('con pequeños prestadores completos envía las condiciones', async () => {
+    const page = await open();
+
+    page['form'].controls.framework.setValue('SMALL_PROVIDERS');
+    page['form'].controls.altitudeBand.setValue('BETWEEN_1000_AND_2000');
+    page['form'].controls.census.patchValue({ waterSubscribers: 3000, sewerageSubscribers: 0 });
+    page['submit']();
+
+    const request = context.http.expectOne(PROFILE_URL);
+    expect(request.request.body.census).toEqual({
+      waterSubscribers: 3000,
+      sewerageSubscribers: 0,
+      ruralMajority: false,
+      onlyRural: false,
+      communityManager: false,
+      communityInFirstSegment: false,
+    });
+    request.flush(FREE_PROFILE);
+    await settle();
+  });
+
+  it('sin marco regulado no exige la altitud ni las condiciones', async () => {
+    const page = await open();
+
+    page['form'].controls.framework.setValue('SMALL_PROVIDERS');
+    page['form'].controls.framework.setValue('NONE');
+    page['submit']();
+
+    context.http.expectOne(PROFILE_URL).flush(FREE_PROFILE);
+    await settle();
+  });
 });

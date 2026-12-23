@@ -9,7 +9,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -38,6 +44,9 @@ import {
 } from '../regulatory.models';
 
 const STRATA = [1, 2, 3, 4, 5, 6] as const;
+
+/** Máximo de suscriptores del ámbito general de la Resolución CRA 1038 de 2026. */
+const MAX_SMALL_SUBSCRIBERS = 5000;
 
 /** Nombre de cada regla que el backend reporta en `customizedRules`. */
 const RULE_LABELS: Record<string, string> = {
@@ -176,6 +185,10 @@ export class RegulatoryProfilePage {
   });
 
   constructor() {
+    // La altitud y las condiciones son obligatorias según el marco: se marcan en el campo antes de enviar
+    this.form.controls.framework.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.syncRequired());
     effect(() => {
       if (this.profile.hasValue()) {
         const profile = this.profile.value();
@@ -205,8 +218,18 @@ export class RegulatoryProfilePage {
   }
 
   protected submit(): void {
-    if (this.form.invalid || this.saving()) {
+    if (this.saving()) {
+      return;
+    }
+    this.syncRequired();
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.notifier.error(this.missingMessage());
+      return;
+    }
+    const mismatch = this.censusMismatch();
+    if (mismatch) {
+      this.notifier.error(mismatch);
       return;
     }
     this.saving.set(true);
@@ -232,6 +255,62 @@ export class RegulatoryProfilePage {
     });
   }
 
+  /** Qué falta, en palabras del formulario, cuando hay campos obligatorios vacíos o fuera de rango. */
+  private missingMessage(): string {
+    const { altitudeBand, census } = this.form.controls;
+    const missing: string[] = [];
+    if (altitudeBand.invalid) {
+      missing.push('la altitud del municipio');
+    }
+    if (census.controls.waterSubscribers.invalid) {
+      missing.push('los suscriptores de acueducto');
+    }
+    if (census.controls.sewerageSubscribers.invalid) {
+      missing.push('los suscriptores de alcantarillado (0 si no presta el servicio)');
+    }
+    return missing.length > 0
+      ? `Falta ${missing.join(', ')}.`
+      : 'Revisa los campos marcados en rojo.';
+  }
+
+  /** Las condiciones al 31 de diciembre de 2024 deben caer en el ámbito de la CRA 1038 para ese marco. */
+  private censusMismatch(): string | null {
+    if (!this.needsCensus) {
+      return null;
+    }
+    const census = this.form.controls.census.getRawValue();
+    if (census.communityInFirstSegment && !census.communityManager) {
+      return 'Solo un gestor comunitario puede elegir la metodología del primer segmento.';
+    }
+    const subscribers = Math.max(census.waterSubscribers ?? 0, census.sewerageSubscribers ?? 0);
+    const inScope =
+      subscribers <= MAX_SMALL_SUBSCRIBERS ||
+      census.ruralMajority ||
+      census.onlyRural ||
+      census.communityManager;
+    return inScope
+      ? null
+      : 'Con más de 5.000 suscriptores, sin mayoría rural ni gestión comunitaria, el marco es ' +
+          '«Más de 5.000 suscriptores (CRA 688)».';
+  }
+
+  /** Altitud obligatoria con un marco regulado; suscriptores obligatorios con el de pequeños prestadores. */
+  private syncRequired(): void {
+    const { altitudeBand, census } = this.form.controls;
+    this.requireIf(altitudeBand, this.regulated);
+    this.requireIf(census.controls.waterSubscribers, this.needsCensus);
+    this.requireIf(census.controls.sewerageSubscribers, this.needsCensus);
+  }
+
+  private requireIf(control: AbstractControl, required: boolean): void {
+    if (required) {
+      control.addValidators(Validators.required);
+    } else {
+      control.removeValidators(Validators.required);
+    }
+    control.updateValueAndValidity({ emitEvent: false });
+  }
+
   private cap() {
     return this.fb.control<number | null>(null, [Validators.min(0), Validators.max(100)]);
   }
@@ -247,6 +326,7 @@ export class RegulatoryProfilePage {
       this.form.controls.census.patchValue(profile.census);
     }
     this.fillRules(profile.rules);
+    this.syncRequired();
   }
 
   private fillRules(rules: RegulatoryRules): void {
