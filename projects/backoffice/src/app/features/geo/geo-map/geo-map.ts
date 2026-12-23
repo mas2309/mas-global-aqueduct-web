@@ -54,6 +54,17 @@ export function isInArea(point: LatLon, area: MapArea): boolean {
 const COLOMBIA_CENTER: Leaflet.LatLngTuple = [4.6, -74.1];
 const COUNTRY_ZOOM = 6;
 const POINT_ZOOM = 18;
+
+/**
+ * Leaflet es CommonJS: en el build de producción el import dinámico solo trae `default`, mientras que en desarrollo y
+ * en las pruebas trae las funciones sueltas. Se acepta cualquiera de las dos formas.
+ */
+export function leafletFrom(
+  imported: typeof Leaflet & { default?: typeof Leaflet },
+): typeof Leaflet {
+  return imported.default ?? imported;
+}
+
 /** Hoja de estilos de Leaflet: paquete aparte (angular.json) que solo se descarga al abrir un mapa. */
 const LEAFLET_CSS = 'leaflet.css';
 
@@ -197,7 +208,7 @@ export class GeoMap {
   private async load(): Promise<void> {
     try {
       this.ensureStylesheet();
-      this.leaflet = await import('leaflet');
+      this.leaflet = leafletFrom(await import('leaflet'));
       const L = this.leaflet;
       this.map = L.map(this.container().nativeElement, { zoomControl: true }).setView(
         COLOMBIA_CENTER,
