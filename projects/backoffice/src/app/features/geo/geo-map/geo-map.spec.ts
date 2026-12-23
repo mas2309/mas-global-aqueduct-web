@@ -2,7 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LatLon } from '../geo-utils';
 import { MAP_TILES, OPEN_STREET_MAP } from '../map-provider';
-import { GeoMap, isInArea, MapArea, MapPoint } from './geo-map';
+import type * as Leaflet from 'leaflet';
+import { GeoMap, isInArea, leafletFrom, MapArea, MapPoint } from './geo-map';
 
 @Component({
   imports: [GeoMap],
@@ -164,5 +165,14 @@ describe('GeoMap', () => {
     expect(isInArea({ latitude: 4, longitude: -73.5 }, area)).toBe(true);
     expect(isInArea({ latitude: 5.1, longitude: -73.5 }, area)).toBe(false);
     expect(isInArea({ latitude: 4.5, longitude: -72.9 }, area)).toBe(false);
+  });
+
+  it('toma Leaflet del import tal como lo entrega el build de producción o el de desarrollo', () => {
+    const leaflet = { map: () => null } as unknown as typeof Leaflet;
+
+    // Producción: el módulo CommonJS solo trae `default`
+    expect(leafletFrom({ default: leaflet } as unknown as typeof Leaflet)).toBe(leaflet);
+    // Desarrollo y pruebas: las funciones vienen sueltas
+    expect(leafletFrom(leaflet)).toBe(leaflet);
   });
 });

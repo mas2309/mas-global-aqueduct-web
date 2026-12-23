@@ -136,18 +136,16 @@ describe('Readings', () => {
 
   it('con mapas y rutas, muestra solo la ruta elegida en su orden de visita', async () => {
     await open([period()], [pending, read], { geo: true });
-    context.http
-      .expectOne(READING_ROUTES_URL)
-      .flush([
-        {
-          id: 'r1',
-          name: 'R01 Centro',
-          startLatitude: null,
-          startLongitude: null,
-          stops: 2,
-          located: 2,
-        },
-      ]);
+    context.http.expectOne(READING_ROUTES_URL).flush([
+      {
+        id: 'r1',
+        name: 'R01 Centro',
+        startLatitude: null,
+        startLongitude: null,
+        stops: 2,
+        located: 2,
+      },
+    ]);
     await settle();
     const names = () =>
       [...element.querySelectorAll('aq-reading-row')].map((row) =>
